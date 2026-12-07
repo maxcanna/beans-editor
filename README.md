@@ -16,7 +16,7 @@ Edit [Beanconqueror](https://beanconqueror.com) backups (`.zip`) right in your b
 
 ```sh
 corepack enable  # Yarn 4
-nvm use          # Node 24
+nvm use          # Node as in .nvmrc
 yarn install
 yarn dev         # http://localhost:5173
 ```
