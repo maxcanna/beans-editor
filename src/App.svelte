@@ -139,12 +139,12 @@
       <div role="alert" class="{banner} border-danger/40 bg-danger/5" data-testid="invalid-draft">
         <TriangleAlert class="size-5 shrink-0 text-danger" aria-hidden="true" />
         <p class="min-w-48 flex-1">{m.draft_invalid()}</p>
-        <button type="button" class={bannerButton} onclick={downloadInvalidDraft}
-          >{m.draft_invalid_download()}</button
-        >
-        <button type="button" class={bannerButton} onclick={discardInvalidDraft}
-          >{m.draft_invalid_discard()}</button
-        >
+        <button type="button" class={bannerButton} onclick={downloadInvalidDraft}>
+          {m.draft_invalid_download()}
+        </button>
+        <button type="button" class={bannerButton} onclick={discardInvalidDraft}>
+          {m.draft_invalid_discard()}
+        </button>
       </div>
     {/if}
 
@@ -222,8 +222,9 @@
         target="_blank"
         rel="noopener noreferrer"
         class="ml-1 underline hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
-        >{m.source_link()}</a
       >
+        {m.source_link()}
+      </a>
     </p>
   </main>
 </div>

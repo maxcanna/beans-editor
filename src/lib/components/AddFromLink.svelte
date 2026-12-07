@@ -201,9 +201,9 @@
             void read();
           }}
         >
-          <Dialog.Description class="text-sm text-muted"
-            >{onadd ? m.link_intro_backup() : m.link_intro()}</Dialog.Description
-          >
+          <Dialog.Description class="text-sm text-muted">
+            {onadd ? m.link_intro_backup() : m.link_intro()}
+          </Dialog.Description>
           <label class={labelClass}>
             {m.link_label()}
             <span class="relative">
@@ -275,9 +275,10 @@
           novalidate
           onsubmit={(e) => e.preventDefault()}
         >
-          <Dialog.Description class="text-sm text-muted"
-            >{m.link_review()} {onadd ? '' : m.link_backup_untouched()}</Dialog.Description
-          >
+          <Dialog.Description class="text-sm text-muted">
+            {m.link_review()}
+            {onadd ? '' : m.link_backup_untouched()}
+          </Dialog.Description>
           <BeanFields bind:form {mode} errors={shown} {maxRating} />
         </form>
         <footer

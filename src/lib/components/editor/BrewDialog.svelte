@@ -90,9 +90,9 @@
         aria-invalid={shown.when ? 'true' : undefined}
         aria-describedby={shown.when ? 'err-brew-when' : undefined}
       />
-      {#if shown.when}<span id="err-brew-when" class="text-xs font-normal text-danger"
-          >{ERROR_LABELS[shown.when]()}</span
-        >{/if}
+      {#if shown.when}<span id="err-brew-when" class="text-xs font-normal text-danger">
+          {ERROR_LABELS[shown.when]()}
+        </span>{/if}
     </label>
     {#each SELECTS as select (select.key)}
       {@const options = select.options()}
@@ -129,9 +129,9 @@
           aria-describedby={error ? `err-brew-${field.key}` : undefined}
         />
         {#if error}
-          <span id="err-brew-{field.key}" class="text-xs font-normal text-danger"
-            >{ERROR_LABELS[error]()}</span
-          >
+          <span id="err-brew-{field.key}" class="text-xs font-normal text-danger">
+            {ERROR_LABELS[error]()}
+          </span>
         {/if}
       </label>
     {/each}

@@ -235,9 +235,9 @@
             </span>
           </th>
           <td class="truncate px-4 py-2">{text(bean, 'roaster')}</td>
-          <td class="truncate px-4 py-2"
-            >{label(ROASTING_TYPE_LABELS, (bean as Record<string, unknown>)['bean_roasting_type'])}</td
-          >
+          <td class="truncate px-4 py-2">
+            {label(ROASTING_TYPE_LABELS, (bean as Record<string, unknown>)['bean_roasting_type'])}
+          </td>
           <td class="px-4 py-2 text-right tabular-nums">{number(bean, 'weight') ?? ''}</td>
           <td class="px-4 py-2 text-right tabular-nums">{number(bean, 'rating') ?? ''}</td>
         {/snippet}

@@ -265,9 +265,9 @@
           <td class="truncate px-4 py-2">{name(value(brew, 'mill'))}</td>
           <td class="px-4 py-2 text-right tabular-nums">{number(value(brew, 'grind_weight'))}</td>
           <td class="truncate px-4 py-2 text-right tabular-nums">{water(brew)}</td>
-          <td class="px-4 py-2 text-right tabular-nums"
-            >{typeof rating === 'number' && rating > 0 ? rating : ''}</td
-          >
+          <td class="px-4 py-2 text-right tabular-nums">
+            {typeof rating === 'number' && rating > 0 ? rating : ''}
+          </td>
         {/snippet}
       </VirtualTable>
     </div>
