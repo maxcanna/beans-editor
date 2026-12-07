@@ -112,3 +112,26 @@ jobs:
           name: playwright-report
           path: playwright-report
           retention-days: 7
+
+  merge:
+    if: github.event_name == 'pull_request'
+    needs: [fixups, version, lint, test, e2e]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Merge the pull request of dependencies
+        env:
+          # A personal token: a merge made with GITHUB_TOKEN would not start the workflows of master.
+          GH_TOKEN: ${{ secrets.PAT }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::notice::The PAT secret is not available to this run (forks, and Dependabot, which has its own secrets): not merging."
+            exit 0
+          fi
+          if ! gh pr view "$PR" --json labels --jq '.labels[].name' | grep -qx dependencies; then
+            echo "The pull request has no dependencies label."
+            exit 0
+          fi
+          gh pr merge "$PR" --merge --match-head-commit "$HEAD_SHA"

@@ -1,0 +1,55 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "onboarding": false,
+  "requireConfig": "optional",
+  "gitAuthor": "Massimiliano Cannarozzo <maxcanna@gmail.com>",
+  "enabledManagers": ["npm", "nvm", "github-actions"],
+  "branchPrefix": "renovate-",
+  "labels": ["dependencies"],
+  "dependencyDashboard": {
+    "enabled": false
+  },
+  "prHourlyLimit": 0,
+  "semanticCommits": "disabled",
+  "commitMessageAction": "Update",
+  "commitMessageTopic": "dependencies",
+  "commitMessageExtra": "",
+  "ignoreUnstable": true,
+  "rollbackPrs": false,
+  "separateMajorMinor": false,
+  "separateMultipleMajor": false,
+  "separateMinorPatch": false,
+  "vulnerabilityAlerts": {
+    "enabled": false
+  },
+  "customEnvVariables": {
+    "YARN_NPM_MINIMAL_AGE_GATE": "0"
+  },
+  "allowedCommands": ["^yarn up -R '\\*' '@\\*/\\*'$", "^bash \\.github/scripts/bump-version\\.sh$"],
+  "postUpgradeTasks": {
+    "commands": ["yarn up -R '*' '@*/*'", "bash .github/scripts/bump-version.sh"],
+    "executionMode": "branch",
+    "installTools": {
+      "node": {},
+      "corepack": {}
+    },
+    "fileFilters": ["package.json", "yarn.lock"]
+  },
+  "packageRules": [
+    {
+      "description": "A single pull request",
+      "matchPackageNames": ["*"],
+      "groupName": "dependencies",
+      "groupSlug": "update-dependencies"
+    },
+    {
+      "description": "Replacements cannot be grouped",
+      "matchUpdateTypes": ["replacement"],
+      "enabled": false
+    },
+    {
+      "matchManagers": ["npm"],
+      "rangeStrategy": "bump"
+    }
+  ]
+}

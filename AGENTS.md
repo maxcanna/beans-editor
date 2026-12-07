@@ -8,17 +8,17 @@ A backend-free, offline-first PWA that edits [Beanconqueror](https://beanconquer
 
 ## Commands
 
-| Task                          | Command                                                           |
-| ----------------------------- | ----------------------------------------------------------------- |
-| Install                       | `corepack enable && yarn install` (Yarn 4, Node 24, see `.nvmrc`) |
-| Dev server                    | `yarn dev` (no service worker in dev)                             |
-| Everything CI runs except e2e | `yarn validate`                                                   |
-| Types                         | `yarn check` (svelte-check + tsc for config and e2e)              |
-| Lint + format check           | `yarn lint` (`yarn format` to fix)                                |
-| Unit tests                    | `yarn test` (Vitest, `src/**/*.test.ts`)                          |
-| E2E tests                     | `yarn test:e2e` (Playwright, builds and serves `dist/`)           |
-| Initial JS budget             | `yarn size` (100 KB gzipped, after `yarn build`)                  |
-| Deploy                        | `yarn deploy` (Wrangler to Cloudflare static assets)              |
+| Task                          | Command                                                         |
+| ----------------------------- | --------------------------------------------------------------- |
+| Install                       | `corepack enable && yarn install` (Yarn 4, Node as in `.nvmrc`) |
+| Dev server                    | `yarn dev` (no service worker in dev)                           |
+| Everything CI runs except e2e | `yarn validate`                                                 |
+| Types                         | `yarn check` (svelte-check + tsc for config and e2e)            |
+| Lint + format check           | `yarn lint` (`yarn format` to fix)                              |
+| Unit tests                    | `yarn test` (Vitest, `src/**/*.test.ts`)                        |
+| E2E tests                     | `yarn test:e2e` (Playwright, builds and serves `dist/`)         |
+| Initial JS budget             | `yarn size` (100 KB gzipped, after `yarn build`)                |
+| Deploy                        | `yarn deploy` (Wrangler to Cloudflare static assets)            |
 
 Use Yarn 4 (via Corepack) only, never npm; `yarn.lock` is the lockfile and `.yarnrc.yml` uses the `node-modules` linker. If Corepack can't reach repo.yarnpkg.com, set `COREPACK_NPM_REGISTRY=https://registry.npmjs.org`.
 
@@ -65,3 +65,9 @@ While the version is `0.x`, a breaking change bumps the minor version instead of
 ## Beanconqueror backup format
 
 - **Backup zip**: `Beanconqueror.json` (`BEANS`, `BREWS`, `MILL`, `PREPARATION`, `SETTINGS`, `VERSION`, …) plus `Beanconqueror_Brews_N.json` chunks of 500 brews. Records have `config.uuid` and `config.unix_timestamp`. Preserve unknown keys when writing.
+
+## Renovate
+
+- Dependencies are updated monthly by Renovate (`.github/workflows/renovate.yml`, configured in `default.json`) in a single pull request from `renovate-update-dependencies`; it already carries the version bump, made by `.github/scripts/bump-version.sh`.
+- A pull request labelled `dependencies` is merged by the `merge` job of `.github/workflows/ci.yml` once all the checks pass; the job uses the `PAT` secret, so that the merge starts the workflows of `master`.
+- Do not commit to that branch: Renovate commits with the same author and may overwrite the changes.
