@@ -94,3 +94,28 @@ export async function shareText(page: Page, fields: Record<string, string>) {
     form.submit();
   }, fields);
 }
+
+/**
+ * The draft the app keeps in IndexedDB, or undefined when there is none. The app writes it just after
+ * the screen updates, so a test that reloads or navigates waits for it with `expect.poll` first.
+ */
+export async function storedDraft(page: Page): Promise<{ data: { BEANS: { name: string }[] } } | undefined> {
+  return page.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const request = indexedDB.open('beans-editor');
+        // Same store as idb-keyval's createStore, so reading first doesn't leave the app without it.
+        request.onupgradeneeded = () => request.result.createObjectStore('drafts');
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const db = request.result;
+          const get = db.transaction('drafts').objectStore('drafts').get('draft');
+          get.onsuccess = () => {
+            db.close();
+            resolve(get.result);
+          };
+          get.onerror = () => reject(get.error);
+        };
+      }),
+  );
+}

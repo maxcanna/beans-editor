@@ -23,6 +23,8 @@ dist-ssr
 *.sln
 *.sw?
 src/lib/paraglide
+.svelte-check
+project.inlang/cache
 
 # Tests and deploy
 test-results

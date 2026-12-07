@@ -1,5 +1,12 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { backupData, backupZip, readBackupJson, sharePost, waitForServiceWorker } from './helpers';
+import {
+  backupData,
+  backupZip,
+  readBackupJson,
+  sharePost,
+  storedDraft,
+  waitForServiceWorker,
+} from './helpers';
 
 async function openBackup(page: Page, data?: object) {
   await page.getByTestId('file-input').setInputFiles({
@@ -27,6 +34,10 @@ async function renameUnusedLot(page: Page, name: string) {
   await dialog.getByLabel('Name').fill(name);
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toBeHidden();
+  // Stored too, so a reload or a share brings it back.
+  await expect
+    .poll(async () => (await storedDraft(page))?.data.BEANS.map((bean) => bean.name))
+    .toContain(name);
 }
 
 test.beforeEach(async ({ page }) => {
@@ -692,6 +703,7 @@ test('asks before closing a backup that has unsaved edits', async ({ page }) => 
   await page.getByRole('button', { name: 'Close backup' }).click();
   await alert.getByRole('button', { name: 'Close backup' }).click();
   await expect(page.getByTestId('backup-editor')).toHaveCount(0);
+  await expect.poll(() => storedDraft(page)).toBeUndefined();
   await page.reload();
   await expect(page.getByTestId('backup-editor')).toHaveCount(0);
 });
