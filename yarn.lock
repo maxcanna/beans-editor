@@ -3772,6 +3772,7 @@ __metadata:
     tailwindcss: "npm:^4.3.5"
     typescript: "npm:~7.1.1-rc"
     typescript-eslint: "npm:^8.74.0"
+    typescript6: "npm:typescript@~6.0.2"
     valibot: "npm:^1.6.0"
     vite: "npm:^8.4.1"
     vite-plugin-pwa: "npm:^2.0.0"
@@ -7399,6 +7400,16 @@ __metadata:
     eslint: ^8.57.0 || ^9.0.0 || ^10.0.0
     typescript: ">=4.8.4 <6.1.0"
   checksum: 10c0/ece57dc10de3052958ecf1319e6dde7c5650c68596e680c3cf9eaf7d32fbdda9d110ab3c8ca3762d555bd0325517fddc91993639d64d4c8551d9ed21fb07af97
+  languageName: node
+  linkType: hard
+
+"typescript6@npm:typescript@~6.0.2":
+  version: 6.0.3
+  resolution: "typescript@npm:6.0.3"
+  bin:
+    tsc: bin/tsc
+    tsserver: bin/tsserver
+  checksum: 10c0/4a25ff5045b984370f48f196b3a0120779b1b343d40b9a68d114ea5e5fff099809b2bb777576991a63a5cd59cf7bffd96ff6fe10afcefbcb8bd6fb96ad4b6606
   languageName: node
   linkType: hard
 

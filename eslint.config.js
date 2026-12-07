@@ -4,7 +4,9 @@ import globals from 'globals';
 import ts from 'typescript-eslint';
 
 export default ts.config(
-  { ignores: ['dist', 'src/lib/paraglide', 'test-results', 'playwright-report', '.wrangler'] },
+  {
+    ignores: ['dist', 'src/lib/paraglide', 'test-results', 'playwright-report', '.wrangler', '.svelte-check'],
+  },
   js.configs.recommended,
   ...ts.configs.strict,
   ...svelte.configs.recommended,
