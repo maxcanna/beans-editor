@@ -297,6 +297,18 @@ Roasted on 15 September 2026, shipped the next day.
     expect(type({ options: both, variants: [{ title: 'Filter, whole beans' }] })).toBe('FILTER');
   });
 
+  it('decodes HTML entities in what it reads', () => {
+    const url = new URL('https://a.example/products/x');
+    const body_html =
+      '<p>Farm: Finca &quot;La Esperanza&quot;</p><p>Region: Quind&iacute;o &#8211; Bogot&#xE1;</p>';
+    expect(extractBean(url, { shopify: { body_html } }).bean_information).toEqual([
+      { farm: 'Finca "La Esperanza"', region: 'Quindío – Bogotá' },
+    ]);
+    expect(
+      extractBean(url, { markdown: 'Region: Nari&ntilde;o &amp; Cauca &foo;' }).bean_information,
+    ).toEqual([{ region: 'Nariño & Cauca &foo' }]);
+  });
+
   it.each(['<', '![', '[', '&', '| '])('is not slowed down by a page full of "%s"', (text) => {
     const page = text.repeat(200_000 / text.length);
     const start = performance.now();

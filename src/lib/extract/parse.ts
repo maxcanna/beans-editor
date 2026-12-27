@@ -270,8 +270,7 @@ function plain(line: string): string {
     .replace(/<[^<>]+>/g, ' ')
     .replace(/[*_`]+/g, '')
     .replace(/^\s*(?:#{1,6}|[-+•·>]|\d+\.)\s+/, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
+    .replace(ENTITY, decodeEntity)
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -413,6 +412,52 @@ export function parseRoastingType(text: string | undefined): RoastingType | unde
 
 const DECAF = /\bdecaf|decaffeinat|entkoffeiniert|descafeinado|décaféiné|\bdeca\b/i;
 
+const ENTITY = /&(?:#(\d{1,7})|#x([\da-f]{1,6})|([a-z]+));/gi;
+const ENTITIES = new Map(
+  Object.entries({
+    amp: '&',
+    lt: '<',
+    gt: '>',
+    quot: '"',
+    apos: "'",
+    nbsp: ' ',
+    ndash: '–',
+    mdash: '—',
+    lsquo: '‘',
+    rsquo: '’',
+    ldquo: '“',
+    rdquo: '”',
+    laquo: '«',
+    raquo: '»',
+    hellip: '…',
+    deg: '°',
+    middot: '·',
+    bull: '•',
+    euro: '€',
+    pound: '£',
+    szlig: 'ß',
+  }),
+);
+/** `&eacute;` and the like, as the letter and a combining accent. */
+const ACCENTS = new Map(
+  Object.entries({
+    grave: '\u0300',
+    acute: '\u0301',
+    circ: '\u0302',
+    tilde: '\u0303',
+    uml: '\u0308',
+    cedil: '\u0327',
+  }),
+);
+
+/** The character of an HTML entity, or the text as it was when it isn't one seen on shop pages. */
+function decodeEntity(entity: string, decimal?: string, hex?: string, name = ''): string {
+  const code = decimal ? Number(decimal) : hex ? parseInt(hex, 16) : undefined;
+  if (code !== undefined) return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : entity;
+  const accent = ACCENTS.get(name.slice(1));
+  return accent ? (name.charAt(0) + accent).normalize('NFC') : (ENTITIES.get(name) ?? entity);
+}
+
 function htmlToText(html: string): string {
   return html
     .replace(/<\s*(br|\/p|\/li|\/tr|\/h\d|\/div)\s*\/?>/gi, '\n')
@@ -420,9 +465,7 @@ function htmlToText(html: string): string {
     .replace(/<\s*t[dh][^<>]*>/gi, '')
     .replace(/<\s*tr[^<>]*>/gi, '| ')
     .replace(/<[^<>]+>/g, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&#39;|&rsquo;/g, "'");
+    .replace(ENTITY, decodeEntity);
 }
 
 /** Jina's header block: `Title: …`, `URL Source: …`, then `Markdown Content:`. */
