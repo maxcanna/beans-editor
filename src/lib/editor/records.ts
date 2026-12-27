@@ -61,15 +61,3 @@ export function deleteRecord(data: BackupData, key: CollectionKey, uuid: string)
   if (brews > 0) return { ok: false, brews };
   return { ok: true, data: { ...data, [key]: records(data, key).filter((r) => r.config.uuid !== uuid) } };
 }
-
-/** Beans, grinders and methods are archived through their `finished` flag. */
-export function setArchived(
-  data: BackupData,
-  key: CollectionKey,
-  uuid: string,
-  archived: boolean,
-): BackupData {
-  const record = findRecord(data, key, uuid);
-  if (!record) throw new Error(`No ${key} record ${uuid}`);
-  return replaceRecord(data, key, { ...record, finished: archived });
-}

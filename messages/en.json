@@ -78,7 +78,6 @@
   "bean_ean": "EAN / article number",
   "bean_note": "Notes",
   "bean_rating": "Rating (0 to {max})",
-  "bean_archived": "Archived",
   "bean_origins": "Origins",
   "bean_origin_n": "Origin {n}",
   "bean_origin_add": "Add origin",

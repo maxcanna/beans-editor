@@ -1,5 +1,6 @@
 import type { BackupRecord } from '../formats/backup/schema';
 import type { SharedBean } from '../beanlink/bean-link';
+import { ORIGIN_TEXT } from '../beanlink/origin';
 import type { Blend, FreezingStorage, RoastingType, Roast } from '../formats/backup/enums';
 import { ROASTING_TYPES } from '../formats/backup/enums';
 import { newConfig } from './records';
@@ -53,18 +54,6 @@ export interface BeanForm {
   finished: boolean;
   bean_information: BeanOrigin[];
 }
-
-const ORIGIN_TEXT = [
-  'country',
-  'region',
-  'farm',
-  'farmer',
-  'elevation',
-  'variety',
-  'processing',
-  'harvest_time',
-  'certification',
-] as const;
 
 /** The form fields that hold a local day but are stored as an ISO timestamp. */
 const DATE_KEYS = ['buyDate', 'roastingDate', 'bestDate', 'frozenDate', 'unfrozenDate'] as const;

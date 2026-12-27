@@ -24,15 +24,7 @@ import {
   type DraftStore,
   type Stamp,
 } from './draft';
-import {
-  addRecord,
-  brewsUsing,
-  countBrews,
-  deleteRecord,
-  findRecord,
-  replaceRecord,
-  setArchived,
-} from './records';
+import { addRecord, brewsUsing, countBrews, deleteRecord, findRecord, replaceRecord } from './records';
 
 const config = (uuid: string) => ({ uuid, unix_timestamp: 1_700_000_000 });
 const bean = (uuid: string, extra: Record<string, unknown> = {}): BackupRecord => ({
@@ -104,17 +96,14 @@ describe('records', () => {
     expect(data.BEANS).toHaveLength(2);
   });
 
-  it('adds, replaces and archives without touching the input', () => {
+  it('adds and replaces without touching the input', () => {
     const data = backup();
     const added = addRecord(data, 'BEANS', bean('b3'));
     expect(added.BEANS).toHaveLength(3);
     const replaced = replaceRecord(added, 'BEANS', bean('b3', { name: 'Renamed' }));
     expect(findRecord(replaced, 'BEANS', 'b3')?.['name']).toBe('Renamed');
-    const archived = setArchived(replaced, 'BEANS', 'b1', true);
-    expect(findRecord(archived, 'BEANS', 'b1')?.['finished']).toBe(true);
     expect(data.BEANS).toHaveLength(2);
-    expect(findRecord(data, 'BEANS', 'b1')?.['finished']).toBeUndefined();
-    expect(archived.SETTINGS).toBe(data.SETTINGS);
+    expect(replaced.SETTINGS).toBe(data.SETTINGS);
   });
 });
 
@@ -225,7 +214,6 @@ describe('beans', () => {
       weight: 250,
       cost: 18.5,
       bean_roasting_type: 'FILTER',
-      external_images: ['https://roaster.example/bag.jpg'],
       bean_information: [{ country: 'Colombia', processing: 'Washed' }],
     });
     const bean = applyBeanForm(newBean(1_700_000_000_500), form);
@@ -240,7 +228,6 @@ describe('beans', () => {
       note: '',
       attachments: [],
     });
-    expect(bean).not.toHaveProperty('external_images');
     expect(bean['bean_information']).toEqual([
       {
         ...emptyOrigin(),
@@ -480,7 +467,7 @@ describe('EditorSession', () => {
     };
     const session = new EditorSession(store);
     session.open('b.zip', backup());
-    session.update((d) => setArchived(d, 'BEANS', 'b2', true));
+    session.update((d) => replaceRecord(d, 'BEANS', bean('b2', { finished: true })));
     await session.flush();
     // Both changes were made before the first write ran, and the flush had nothing left to store.
     expect(written).toHaveLength(1);
@@ -488,7 +475,7 @@ describe('EditorSession', () => {
     expect(session.storageFailed).toBe(false);
 
     fail = true;
-    session.update((d) => setArchived(d, 'BEANS', 'b2', false));
+    session.update((d) => replaceRecord(d, 'BEANS', bean('b2', { finished: false })));
     await session.flush();
     expect(session.storageFailed).toBe(true);
   });

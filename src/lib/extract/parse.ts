@@ -4,6 +4,7 @@
  */
 import type { RoastingType } from '../formats/backup/enums';
 import { nameFromUrl, type SharedBean, type SharedOrigin } from '../beanlink/bean-link';
+import { ORIGIN_TEXT } from '../beanlink/origin';
 
 /** The subset of Shopify's `/products/<handle>.json` the extractor reads. */
 export interface ShopifyProduct {
@@ -248,18 +249,6 @@ for (const [field, labels] of Object.entries(LABELS) as [Field, string[]][]) {
   for (const label of labels) if (!LABEL_TO_FIELD.has(label)) LABEL_TO_FIELD.set(label, field);
 }
 
-const ORIGIN_KEYS: OriginKey[] = [
-  'country',
-  'region',
-  'farm',
-  'farmer',
-  'elevation',
-  'variety',
-  'processing',
-  'harvest_time',
-  'certification',
-];
-
 /** Normalizes a label for lookup: lower case, no markup, no trailing colon. */
 function labelKey(text: string): string {
   return text
@@ -503,7 +492,7 @@ function fromShopify(product: ShopifyProduct, url: URL): { bean: Partial<SharedB
 function fromText(text: string): { bean: Partial<SharedBean>; origin: SharedOrigin } {
   const fields = labelledFields(text);
   const origin: SharedOrigin = {};
-  for (const key of ORIGIN_KEYS) if (fields[key]) origin[key] = fields[key];
+  for (const key of ORIGIN_TEXT) if (fields[key]) origin[key] = fields[key];
   const bean: Partial<SharedBean> = {
     name: fields.name,
     roaster: fields.roaster,

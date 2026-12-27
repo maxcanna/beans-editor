@@ -1,4 +1,5 @@
 import type { Blend, FreezingStorage, Roast, RoastingType } from '../formats/backup/enums';
+import { ORIGIN_TEXT } from './origin';
 import { ProtoWriter } from './proto';
 
 /** An origin as BeanInformation carries it. */
@@ -53,8 +54,6 @@ export interface SharedBean {
   url?: string;
   ean_article_number?: string;
   bean_information?: SharedOrigin[];
-  /** Image URLs the app downloads as attachments. */
-  external_images?: string[];
 }
 
 // Proto enum numbers, in bean.proto order.
@@ -77,18 +76,6 @@ const ROAST_NUMBERS: Record<Roast, number> = {
 const BLEND_NUMBERS: Record<Blend, number> = { UNKNOWN: 0, SINGLE_ORIGIN: 1, BLEND: 2 };
 const ROASTING_TYPE_NUMBERS: Record<RoastingType, number> = { UNKNOWN: 0, FILTER: 1, ESPRESSO: 2, OMNI: 3 };
 
-const ORIGIN_FIELDS = [
-  'country',
-  'region',
-  'farm',
-  'farmer',
-  'elevation',
-  'harvest_time',
-  'variety',
-  'processing',
-  'certification',
-] as const;
-
 /** BeanProto's numbers are unsigned integers, so fractions (a €18.50 price) are rounded. */
 function wholeNumber(value: number | undefined): number | undefined {
   if (value === undefined || !Number.isFinite(value) || value < 0) return undefined;
@@ -97,7 +84,7 @@ function wholeNumber(value: number | undefined): number | undefined {
 
 function encodeOrigin(origin: SharedOrigin): ProtoWriter {
   const w = new ProtoWriter();
-  ORIGIN_FIELDS.forEach((key, i) => {
+  ORIGIN_TEXT.forEach((key, i) => {
     const value = origin[key];
     if (value) w.string(i + 1, value);
   });
@@ -139,7 +126,6 @@ export function encodeBean(bean: SharedBean): Uint8Array {
   str(19, bean.ean_article_number);
   for (const origin of bean.bean_information ?? []) w.message(21, encodeOrigin(origin));
   if (bean.bean_roasting_type) w.uint(22, ROASTING_TYPE_NUMBERS[bean.bean_roasting_type]);
-  for (const image of bean.external_images ?? []) str(29, image);
   return w.finish();
 }
 

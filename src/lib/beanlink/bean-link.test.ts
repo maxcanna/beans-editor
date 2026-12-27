@@ -91,7 +91,6 @@ const bean: SharedBean = {
       fob_price: 8,
     },
   ],
-  external_images: ['https://example.com/guji.jpg'],
 };
 
 describe('bean links', () => {
