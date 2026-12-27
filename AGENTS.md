@@ -16,13 +16,13 @@ A backend-free, offline-first PWA that edits [Beanconqueror](https://beanconquer
 | Types                         | `yarn check` (svelte-check + tsc for config and e2e)            |
 | Lint + format check           | `yarn lint` (`yarn format` to fix)                              |
 | Unit tests                    | `yarn test` (Vitest, `src/**/*.test.ts`)                        |
-| E2E tests                     | `yarn test:e2e` (Playwright, builds and serves `dist/`)         |
+| E2E tests                     | `yarn test:e2e` (Playwright in Chromium and WebKit)             |
 | Initial JS budget             | `yarn size` (100 KB gzipped, after `yarn build`)                |
 | Deploy                        | `yarn deploy` (Wrangler to Cloudflare static assets)            |
 
 Use Yarn 4 (via Corepack) only, never npm; `yarn.lock` is the lockfile and `.yarnrc.yml` uses the `node-modules` linker. If Corepack can't reach repo.yarnpkg.com, set `COREPACK_NPM_REGISTRY=https://registry.npmjs.org`.
 
-If Chromium is preinstalled somewhere instead of via `yarn playwright install`, set `PW_CHROMIUM_PATH` to its executable.
+If Chromium is preinstalled somewhere instead of via `yarn playwright install`, set `PW_CHROMIUM_PATH` to its executable. Without WebKit, run the Chromium projects only (`yarn test:e2e --project=chromium --project=android`); CI runs the others.
 
 ## shadcn-svelte skill
 

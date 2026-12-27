@@ -80,7 +80,7 @@ Rules:
 
 - `svelte-check` + `tsc --noEmit`, plus ESLint (flat config) and Prettier.
 - **Vitest unit tests** for the backup reader and writer and the editor logic. **Round-trip tests** use synthetic fixtures: read, write, read again, and compare.
-- **Playwright end-to-end tests** in Chromium: open, edit, export, the offline run, and the share-target POST handled by the service worker.
+- **Playwright end-to-end tests** in Chromium and WebKit, desktop and phone: open, edit, export, the offline run, and the share-target POST handled by the service worker.
 - **Size budget check.**
 - Accessibility throughout: every control reachable by keyboard, visible focus, labels on every field, and color contrast that meets WCAG AA.
 
