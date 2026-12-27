@@ -10,6 +10,7 @@
   import {
     addRecord,
     brewsUsing,
+    countBrews,
     deleteRecord,
     findRecord,
     records,
@@ -76,6 +77,9 @@
   const millOptions = $derived(options('MILL'));
   const names = $derived(nameIndex(data));
   const beanState = $derived(beanStates(data));
+  const beanBrews = $derived(countBrews(data, 'BEANS'));
+  const millBrews = $derived(countBrews(data, 'MILL'));
+  const methodBrews = $derived(countBrews(data, 'PREPARATION'));
 
   function openRecord(key: Editable, uuid: string) {
     const record = findRecord(data, key, uuid);
@@ -197,7 +201,7 @@
         <BeanList
           {beans}
           filters={filters.beans}
-          brewCount={(uuid) => brewsUsing(data, 'BEANS', uuid)}
+          brewCount={(uuid) => beanBrews.get(uuid) ?? 0}
           onopen={(uuid) => openRecord('BEANS', uuid)}
         />
       {/if}
@@ -224,7 +228,7 @@
           kind="MILL"
           filter={filters.mills}
           items={records(data, 'MILL')}
-          brewCount={(uuid) => brewsUsing(data, 'MILL', uuid)}
+          brewCount={(uuid) => millBrews.get(uuid) ?? 0}
           onopen={(uuid) => openRecord('MILL', uuid)}
         />
       {/if}
@@ -236,7 +240,7 @@
           kind="PREPARATION"
           filter={filters.methods}
           items={records(data, 'PREPARATION')}
-          brewCount={(uuid) => brewsUsing(data, 'PREPARATION', uuid)}
+          brewCount={(uuid) => methodBrews.get(uuid) ?? 0}
           onopen={(uuid) => openRecord('PREPARATION', uuid)}
         />
       {/if}

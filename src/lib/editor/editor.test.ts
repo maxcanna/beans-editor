@@ -24,7 +24,15 @@ import {
   type DraftStore,
   type Stamp,
 } from './draft';
-import { addRecord, brewsUsing, deleteRecord, findRecord, replaceRecord, setArchived } from './records';
+import {
+  addRecord,
+  brewsUsing,
+  countBrews,
+  deleteRecord,
+  findRecord,
+  replaceRecord,
+  setArchived,
+} from './records';
 
 const config = (uuid: string) => ({ uuid, unix_timestamp: 1_700_000_000 });
 const bean = (uuid: string, extra: Record<string, unknown> = {}): BackupRecord => ({
@@ -71,6 +79,21 @@ describe('records', () => {
     expect(brewsUsing(data, 'MILL', 'm1')).toBe(1);
     expect(brewsUsing(data, 'PREPARATION', 'p1')).toBe(1);
     expect(brewsUsing(data, 'BEANS', 'b2')).toBe(0);
+  });
+
+  it('counts the brews of every record in one pass', () => {
+    let reads = 0;
+    const brew = (uuid: string, bean: string) => ({
+      config: { uuid, unix_timestamp: 0 },
+      get bean() {
+        reads++;
+        return bean;
+      },
+    });
+    const data = { BREWS: Array.from({ length: 300 }, (_, i) => brew(`b${i}`, `bean${i % 100}`)) };
+    const counts = countBrews(data, 'BEANS');
+    for (let i = 0; i < 100; i++) expect(counts.get(`bean${i}`)).toBe(3);
+    expect(reads).toBe(300);
   });
 
   it('blocks deleting a record that brews use, and deletes the others', () => {

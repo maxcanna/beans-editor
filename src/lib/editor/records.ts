@@ -35,12 +35,22 @@ const BREW_REFERENCE: Partial<Record<CollectionKey, string>> = {
   PREPARATION: 'method_of_preparation',
 };
 
+/** Number of brews that point at each record of a collection, in one pass: a list shows it on every card. */
+export function countBrews(data: BackupData, key: CollectionKey): ReadonlyMap<unknown, number> {
+  const counts = new Map<unknown, number>();
+  const field = BREW_REFERENCE[key];
+  if (!field) return counts;
+  for (const list of ['BREWS', 'BARISTAMODE_BREWS'] as const)
+    for (const brew of records(data, list)) {
+      const uuid = (brew as Record<string, unknown>)[field];
+      counts.set(uuid, (counts.get(uuid) ?? 0) + 1);
+    }
+  return counts;
+}
+
 /** Number of brews that point at a record; those records can't be deleted. */
 export function brewsUsing(data: BackupData, key: CollectionKey, uuid: string): number {
-  const field = BREW_REFERENCE[key];
-  if (!field) return 0;
-  const brews = [...records(data, 'BREWS'), ...records(data, 'BARISTAMODE_BREWS')];
-  return brews.filter((b) => (b as Record<string, unknown>)[field] === uuid).length;
+  return countBrews(data, key).get(uuid) ?? 0;
 }
 
 export type DeleteResult = { ok: true; data: BackupData } | { ok: false; brews: number };
