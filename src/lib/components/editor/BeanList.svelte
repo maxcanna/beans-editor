@@ -5,7 +5,7 @@
   import { filterBeans, isFrozen, localDay, sortBeans, type BeanSortKey } from '../../editor/beans';
   import { label, ROAST_LABELS, ROASTING_TYPE_LABELS } from '../../editor/labels';
   import { nextSort, type Sort } from '../../editor/sort';
-  import { inputClass, labelClass } from './styles';
+  import { inputClass, labelClass, searchClass } from './styles';
   import MetaList from './MetaList.svelte';
   import SortButton from './SortButton.svelte';
   import ViewToggle from './ViewToggle.svelte';
@@ -86,12 +86,7 @@
         class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
         aria-hidden="true"
       />
-      <input
-        type="search"
-        placeholder={m.beans_search()}
-        class="w-full rounded-full border border-border bg-surface py-2 pr-4 pl-9 text-sm focus-visible:outline-2 focus-visible:outline-accent"
-        bind:value={filters.query}
-      />
+      <input type="search" placeholder={m.beans_search()} class={searchClass} bind:value={filters.query} />
     </label>
     <button
       type="button"

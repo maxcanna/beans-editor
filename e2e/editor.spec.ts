@@ -984,3 +984,16 @@ test('asks the browser to keep its storage once there is unsaved work', async ({
   await expect(page.getByRole('button', { name: /Twice/ })).toBeVisible();
   await expect(body).toHaveAttribute('data-persist', '1');
 });
+
+test('has fields large enough for a phone not to zoom in on them', async ({ page, isMobile }) => {
+  const smallest = isMobile ? 16 : 14;
+  await openBackup(page);
+  const sizes = () =>
+    page
+      .locator('input:not([type=checkbox], [type=file]), select, textarea')
+      .evaluateAll((fields) => fields.map((field) => parseFloat(getComputedStyle(field).fontSize)));
+  expect(Math.min(...(await sizes()))).toBeGreaterThanOrEqual(smallest);
+  await page.getByRole('button', { name: /Unused Lot/ }).click();
+  await expect(page.getByTestId('bean-dialog')).toBeVisible();
+  expect(Math.min(...(await sizes()))).toBeGreaterThanOrEqual(smallest);
+});
