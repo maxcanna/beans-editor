@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { JINA, ReadError, parseShopifyJson, readBean, shopifyJsonUrl } from './read';
 
 const respond = (body: string, status = 200) => new Response(body, { status });
@@ -24,6 +24,10 @@ describe('parseShopifyJson', () => {
 });
 
 describe('readBean', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('reads the page through Jina', async () => {
     const fetchFn = vi.fn<typeof fetch>(async () =>
       respond('Title: Elda – Bonacchi\n\nMarkdown Content:\nCountry: Honduras'),
@@ -52,6 +56,61 @@ describe('readBean', () => {
   it('reports a page that is gone even though Jina answers 200', async () => {
     const fetchFn = vi.fn(async () => respond('Warning: Target URL returned error 404: Not Found'));
     await expect(readBean(new URL('https://a.example/p/x'), fetchFn)).rejects.toEqual(new ReadError('dead'));
+  });
+
+  it.each([
+    ['404', 'dead'],
+    ['410', 'dead'],
+    ['403', 'blocked'],
+    ['401', 'blocked'],
+    ['429', 'rate-limited'],
+    ['503', 'unreachable'],
+  ])('reports a shop that answers %s as %s', async (status, kind) => {
+    const fetchFn = async () => respond(`Title: x\n\nWarning: Target URL returned error ${status}: x`);
+    await expect(readBean(new URL('https://a.example/p/x'), fetchFn)).rejects.toMatchObject({ kind });
+  });
+
+  /** Answers `ok` requests, and leaves the others open until their signal fires. */
+  const hanging =
+    (ok: (target: string) => Response | undefined): typeof fetch =>
+    (input, init) => {
+      const response = ok(String(input));
+      if (response) return Promise.resolve(response);
+      return new Promise((_, reject) => {
+        const signal = init?.signal;
+        signal?.addEventListener('abort', () => reject(signal.reason as Error));
+      });
+    };
+
+  it('gives up on a reader that never answers', async () => {
+    vi.useFakeTimers();
+    const read = expect(
+      readBean(
+        new URL('https://a.example/p/x'),
+        hanging(() => undefined),
+      ),
+    ).rejects.toMatchObject({ kind: 'unreachable' });
+    await vi.advanceTimersByTimeAsync(30_000);
+    await read;
+  });
+
+  it("doesn't wait long for the shop's JSON once the page is read", async () => {
+    vi.useFakeTimers();
+    const page = hanging((url) => (url.endsWith('.json') ? undefined : respond('Title: Kenya AA')));
+    const read = readBean(new URL('https://a.example/products/kenya'), page);
+    await vi.advanceTimersByTimeAsync(4000);
+    await expect(read).resolves.toMatchObject({ name: 'Kenya AA' });
+  });
+
+  it('stops at once when asked to', async () => {
+    const controller = new AbortController();
+    const read = readBean(
+      new URL('https://a.example/p/x'),
+      hanging(() => undefined),
+      controller.signal,
+    );
+    controller.abort();
+    await expect(read).rejects.toMatchObject({ name: 'AbortError' });
   });
 
   it('reports rate limiting and network failures', async () => {

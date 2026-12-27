@@ -134,6 +134,13 @@ test('says when the shop page is gone and lets the bean be filled in by hand', a
   await expect(dialog.getByLabel('Website')).toHaveValue('https://roaster.example/products/ethiopia-guji');
 });
 
+test('says when the shop blocks the reader instead of calling the page gone', async ({ page }) => {
+  await mockJina(page, 'Title: Just a moment\n\nWarning: Target URL returned error 403: Forbidden');
+  await page.goto(`/?shared-link=${encodeURIComponent(PRODUCT)}`);
+  const dialog = page.getByTestId('add-from-link');
+  await expect(dialog.getByRole('alert')).toContainText("doesn't let its page be read");
+});
+
 test('reads a typed link without a button and shows that it is reading', async ({ page }) => {
   let release!: () => void;
   const held = new Promise<void>((resolve) => (release = resolve));
@@ -338,4 +345,80 @@ test('asks before closing the review form with edits, and not without', async ({
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Discard changes' }).click();
   await expect(dialog).toBeHidden();
+});
+
+test('asks before Back throws away edits on the review form, and not without', async ({ page }) => {
+  await mockJina(page);
+  const dialog = await openFromEditor(page);
+  await dialog.getByLabel('Product page URL').fill(PRODUCT);
+  const back = dialog.getByRole('button', { name: 'Back', exact: true });
+  await back.click();
+  await expect(dialog.getByLabel('Product page URL')).toHaveValue(PRODUCT);
+
+  await dialog.getByRole('button', { name: 'Fill in by hand' }).click();
+  await dialog.getByLabel('Name').fill('Typed');
+  await back.click();
+  const confirm = page.getByTestId('confirm-discard');
+  await expect(confirm).toContainText('Going back throws them away');
+  await confirm.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(dialog.getByLabel('Name')).toHaveValue('Typed');
+
+  await back.click();
+  await confirm.getByRole('button', { name: 'Discard changes' }).click();
+  await expect(dialog.getByLabel('Product page URL')).toHaveValue(PRODUCT);
+  // Nothing is left to lose, so Escape closes without a question.
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});
+
+test('does not offer an outdated link while a number is out of range', async ({ page }) => {
+  await mockJina(page);
+  await page.goto(`/?shared-link=${encodeURIComponent(PRODUCT)}`);
+  const dialog = page.getByTestId('add-from-link');
+  const link = dialog.getByTestId('open-in-beanconqueror');
+  await expect(link).toBeVisible();
+  await dialog.getByLabel('Cost').fill('100000000000000000');
+  await expect(link).toBeHidden();
+  // aria-disabled, but a tap still says what's wrong.
+  await dialog.getByRole('button', { name: 'Open in Beanconqueror' }).click({ force: true });
+  await expect(dialog.getByLabel('Cost')).toHaveAccessibleDescription('Out of range');
+  await dialog.getByLabel('Cost').fill('19');
+  await expect(link).toBeVisible();
+});
+
+test('reads a link shared while offline once the connection is back', async ({ page, context }) => {
+  await mockJina(page);
+  // Offline from the start, as the page sees it.
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'onLine', { get: () => false, configurable: true }),
+  );
+  await page.goto(`/?shared-link=${encodeURIComponent(PRODUCT)}`);
+  const dialog = page.getByTestId('add-from-link');
+  await expect(dialog.getByRole('status')).toContainText("You're offline");
+  await context.setOffline(true);
+  await context.setOffline(false);
+  await expect(dialog.getByLabel('Name')).toHaveValue('Colombia Motta');
+});
+
+test('says when the URL dialog fails to load, and loads it on retry', async ({ page }) => {
+  await mockJina(page);
+  const chunk = /assets\/AddFromLink-.*\.js/;
+  await page.route(chunk, (route) => route.abort());
+  await page.goto(`/?shared-link=${encodeURIComponent(PRODUCT)}`);
+  const alert = page.getByRole('alertdialog');
+  await expect(alert).toContainText("couldn't be loaded");
+  await page.unroute(chunk);
+  await alert.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByTestId('add-from-link').getByLabel('Name')).toHaveValue('Colombia Motta');
+});
+
+test('says that the URL goes to an outside service', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('file-input').setInputFiles({
+    name: 'Beanconqueror.zip',
+    mimeType: 'application/zip',
+    buffer: backupZip(),
+  });
+  await page.getByRole('button', { name: 'Add bean from URL' }).click();
+  await expect(page.getByTestId('add-from-link')).toContainText('Jina Reader, an outside service');
 });

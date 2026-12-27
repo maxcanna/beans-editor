@@ -1,14 +1,24 @@
 <script lang="ts">
-  import { Plus, X } from '@lucide/svelte';
+  import { Plus, TriangleAlert, X } from '@lucide/svelte';
   import { m } from '$paraglide/messages';
   import { BLENDS, FREEZING_STORAGES, ROASTING_TYPES, ROASTS } from '../../formats/backup/enums';
-  import { emptyOrigin, type BeanErrors, type BeanForm, type BeanOrigin } from '../../editor/beans';
+  import {
+    dateWarnings,
+    emptyOrigin,
+    isAmount,
+    isPercentage,
+    MAX_ROAST_RANGE,
+    type BeanErrors,
+    type BeanForm,
+    type BeanOrigin,
+  } from '../../editor/beans';
   import {
     BLEND_LABELS,
     ERROR_LABELS,
     FREEZING_STORAGE_LABELS,
     ROAST_LABELS,
     ROASTING_TYPE_LABELS,
+    WARNING_LABELS,
   } from '../../editor/labels';
   import { buttonClass, inputClass, labelClass } from './styles';
 
@@ -25,6 +35,8 @@
   }
 
   let { form = $bindable(), mode, errors, maxRating }: Props = $props();
+
+  const warnings = $derived(dateWarnings(form));
 
   const ORIGIN_FIELDS: { key: keyof BeanOrigin; label: () => string }[] = [
     { key: 'country', label: m.origin_country },
@@ -45,6 +57,16 @@
 
 {#snippet error(message: string | undefined, id: string)}
   {#if message}<span {id} class="text-xs font-normal text-danger">{message}</span>{/if}
+{/snippet}
+
+<!-- Something to look at, not an error: the bean can be saved like this. -->
+{#snippet warning(key: keyof typeof warnings)}
+  {#if warnings[key]}
+    <span id="warn-{key}" class="flex items-center gap-1 text-xs font-normal text-muted">
+      <TriangleAlert class="size-3.5 shrink-0" aria-hidden="true" />
+      {WARNING_LABELS[warnings[key]]()}
+    </span>
+  {/if}
 {/snippet}
 
 <!-- A link carries whole numbers only (BeanProto's uint fields), so say so rather than round without a word. -->
@@ -92,6 +114,21 @@
       <input class={inputClass} bind:value={form.roast_custom} />
     </label>
   {/if}
+  <label class={labelClass}>
+    {m.bean_roast_range({ max: MAX_ROAST_RANGE })}
+    <input
+      class={inputClass}
+      type="number"
+      min="0"
+      max={MAX_ROAST_RANGE}
+      step="0.5"
+      inputmode="decimal"
+      bind:value={form.roast_range}
+      aria-invalid={errors.roast_range ? 'true' : undefined}
+      aria-describedby={errors.roast_range ? 'err-roast-range' : undefined}
+    />
+    {@render error(errors.roast_range && ERROR_LABELS[errors.roast_range](), 'err-roast-range')}
+  </label>
   <label class={labelClass}>
     {m.bean_blend()}
     <select class={inputClass} bind:value={form.beanMix}>
@@ -182,7 +219,13 @@
     </label>
     <label class={labelClass}>
       {m.bean_best_date()}
-      <input class={inputClass} type="date" bind:value={form.bestDate} />
+      <input
+        class={inputClass}
+        type="date"
+        bind:value={form.bestDate}
+        aria-describedby={warnings.bestDate ? 'warn-bestDate' : undefined}
+      />
+      {@render warning('bestDate')}
     </label>
   {:else}
     <p class="text-sm text-muted sm:col-span-2" data-testid="backup-only-fields">
@@ -196,11 +239,23 @@
     <legend class="mb-2 text-sm font-semibold">{m.bean_freezing()}</legend>
     <label class={labelClass}>
       {m.bean_frozen_date()}
-      <input class={inputClass} type="date" bind:value={form.frozenDate} />
+      <input
+        class={inputClass}
+        type="date"
+        bind:value={form.frozenDate}
+        aria-describedby={warnings.frozenDate ? 'warn-frozenDate' : undefined}
+      />
+      {@render warning('frozenDate')}
     </label>
     <label class={labelClass}>
       {m.bean_unfrozen_date()}
-      <input class={inputClass} type="date" bind:value={form.unfrozenDate} />
+      <input
+        class={inputClass}
+        type="date"
+        bind:value={form.unfrozenDate}
+        aria-describedby={warnings.unfrozenDate ? 'warn-unfrozenDate' : undefined}
+      />
+      {@render warning('unfrozenDate')}
     </label>
     <label class="{labelClass} sm:col-span-2">
       {m.bean_frozen_storage()}
@@ -250,6 +305,11 @@
             step="any"
             inputmode="decimal"
             bind:value={origin.percentage}
+            aria-invalid={errors.bean_information === 'percentage' ||
+            (errors.bean_information && !isPercentage(origin.percentage))
+              ? 'true'
+              : undefined}
+            aria-describedby={errors.bean_information ? 'err-origins' : undefined}
           />
         </label>
         {#each PRICE_FIELDS as field (field.key)}
@@ -262,6 +322,8 @@
               step="any"
               inputmode="decimal"
               bind:value={origin[field.key]}
+              aria-invalid={errors.bean_information && !isAmount(origin[field.key]) ? 'true' : undefined}
+              aria-describedby={errors.bean_information ? 'err-origins' : undefined}
             />
           </label>
         {/each}

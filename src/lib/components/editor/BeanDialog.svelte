@@ -4,6 +4,7 @@
   import { m } from '$paraglide/messages';
   import type { BackupRecord } from '../../formats/backup/schema';
   import { applyBeanForm, beanForm, validateBean } from '../../editor/beans';
+  import { trackEdits } from '../../editor/open-forms.svelte';
   import BeanFields from './BeanFields.svelte';
   import ConfirmDelete from './ConfirmDelete.svelte';
   import ConfirmDiscard from './ConfirmDiscard.svelte';
@@ -31,6 +32,7 @@
   // svelte-ignore state_referenced_locally
   const initial = JSON.stringify(form);
   const dirty = $derived(JSON.stringify(form) !== initial);
+  trackEdits(() => dirty);
   const errors = $derived(validateBean(form, maxRating));
   const shown = $derived(submitted ? errors : {});
 

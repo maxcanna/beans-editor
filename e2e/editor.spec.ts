@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { strFromU8, unzipSync } from 'fflate';
 import {
   backupData,
   backupZip,
@@ -8,16 +9,16 @@ import {
   waitForServiceWorker,
 } from './helpers';
 
-async function openBackup(page: Page, data?: object) {
+async function openBackup(page: Page, data?: object, otherFiles?: Record<string, string>) {
   await page.getByTestId('file-input').setInputFiles({
     name: 'my-backup.zip',
     mimeType: 'application/zip',
-    buffer: backupZip(data),
+    buffer: backupZip(data, otherFiles),
   });
   await expect(page.getByTestId('backup-editor')).toBeVisible();
 }
 
-async function downloadBackup(page: Page) {
+async function downloadBytes(page: Page) {
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Download backup' }).click(),
@@ -25,8 +26,10 @@ async function downloadBackup(page: Page) {
   expect(download.suggestedFilename()).toBe('my-backup.zip');
   const path = await download.path();
   const { readFileSync } = await import('node:fs');
-  return readBackupJson(readFileSync(path));
+  return readFileSync(path);
 }
+
+const downloadBackup = async (page: Page) => readBackupJson(await downloadBytes(page));
 
 async function renameUnusedLot(page: Page, name: string) {
   await page.getByRole('button', { name: /Unused Lot/ }).click();
@@ -52,6 +55,7 @@ test('edits a bean and downloads a backup that keeps everything else', async ({ 
   const dialog = page.getByTestId('bean-dialog');
   await dialog.getByLabel('Roaster').fill('New Roasters');
   await dialog.getByLabel('Degree of roast').selectOption('FULL_CITY_ROAST');
+  await dialog.getByLabel('Roast level (0 to 5)').fill('3.5');
   await dialog.getByRole('button', { name: 'Add origin' }).click();
   await dialog.getByLabel('Country').fill('Kenya');
   await dialog.getByRole('button', { name: 'Save' }).click();
@@ -68,6 +72,7 @@ test('edits a bean and downloads a backup that keeps everything else', async ({ 
         ...expected.BEANS[0],
         roaster: 'New Roasters',
         roast: 'FULL_CITY_ROAST',
+        roast_range: 3.5,
         bean_information: [
           {
             purchasing_price: 0,
@@ -88,6 +93,19 @@ test('edits a bean and downloads a backup that keeps everything else', async ({ 
       expected.BEANS[1],
     ],
   });
+});
+
+test('warns about contradicting dates without blocking the save', async ({ page }) => {
+  await openBackup(page);
+  await page.getByRole('button', { name: /Unused Lot/ }).click();
+  const dialog = page.getByTestId('bean-dialog');
+  const unfreeze = dialog.getByLabel('Unfreeze date');
+  await unfreeze.fill('2026-09-01');
+  await expect(unfreeze).toHaveAccessibleDescription('There is no freeze date');
+  await dialog.getByLabel('Freeze date', { exact: true }).fill('2026-09-02');
+  await expect(unfreeze).toHaveAccessibleDescription('Earlier than the freeze date');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toBeHidden();
 });
 
 test('adds a bean with the fields the app expects', async ({ page }) => {
@@ -440,6 +458,7 @@ test('blocks deleting a bean that brews use and offers to archive it', async ({ 
   await dialog.getByRole('button', { name: 'Delete' }).click();
   const confirm = page.getByTestId('confirm-delete');
   await expect(confirm).toContainText("can't be deleted because brews use it (brews: 1)");
+  await expect(page.getByRole('alertdialog', { name: 'Still in use' })).toBeVisible();
   await confirm.getByRole('button', { name: 'Archive' }).click();
   await expect(dialog).toBeHidden();
 
@@ -463,6 +482,7 @@ test('deletes a bean no brew uses', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Delete' }).click();
   const confirm = page.getByTestId('confirm-delete');
   await expect(page.getByRole('alertdialog')).toContainText('Delete this bean?');
+  await expect(page.getByRole('alertdialog', { name: 'Delete for good?' })).toBeVisible();
   await confirm.getByRole('button', { name: 'Delete' }).click();
   await expect(page.getByRole('button', { name: /Unused Lot/ })).toBeHidden();
   await expect(page.getByRole('tab', { name: 'Beans 1' })).toBeVisible();
@@ -510,8 +530,8 @@ test('asks before a shared backup replaces unsaved changes', async ({ page }) =>
   await expect(page.getByTestId('save-state')).toBeHidden();
 });
 
-test('offers to download stored work that no longer passes the check', async ({ page }) => {
-  await waitForServiceWorker(page);
+/** Puts a draft in storage that fails the app's check. */
+async function storeBrokenDraft(page: Page) {
   await page.evaluate(
     () =>
       new Promise<void>((resolve, reject) => {
@@ -525,6 +545,11 @@ test('offers to download stored work that no longer passes the check', async ({ 
         };
       }),
   );
+}
+
+test('offers to download stored work that no longer passes the check', async ({ page }) => {
+  await waitForServiceWorker(page);
+  await storeBrokenDraft(page);
   await page.reload();
   const banner = page.getByTestId('invalid-draft');
   await expect(banner).toBeVisible();
@@ -537,6 +562,69 @@ test('offers to download stored work that no longer passes the check', async ({ 
   await expect(banner).toBeHidden();
   await page.reload();
   await expect(page.getByTestId('invalid-draft')).toBeHidden();
+});
+
+test('starting fresh leaves the backup opened in the meantime alone', async ({ page }) => {
+  await waitForServiceWorker(page);
+  await storeBrokenDraft(page);
+  await page.reload();
+  const banner = page.getByTestId('invalid-draft');
+  await expect(banner).toBeVisible();
+  await openBackup(page);
+  await renameUnusedLot(page, 'Renamed Lot');
+
+  // Opening a backup doesn't overwrite what couldn't be read: it's still offered after a reload.
+  await page.reload();
+  await expect(banner).toBeVisible();
+  await banner.getByRole('button', { name: 'Start fresh' }).click();
+  await expect(banner).toBeHidden();
+  await expect(page.getByRole('button', { name: /Renamed Lot/ })).toBeVisible();
+});
+
+/** Headless tabs never go to the background, so this fires what the browser would. */
+async function setVisibility(page: Page, state: 'hidden' | 'visible') {
+  await page.evaluate((value) => {
+    Object.defineProperty(document, 'visibilityState', { value, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, state);
+}
+
+test('an old tab does not bring back its version of a backup edited in another tab', async ({
+  page,
+  context,
+}) => {
+  await openBackup(page);
+  await expect.poll(async () => (await storedDraft(page))?.data.BEANS.length).toBe(2);
+  const other = await context.newPage();
+  await other.goto('/');
+  await renameUnusedLot(other, 'Renamed Lot');
+
+  await setVisibility(page, 'hidden');
+  await setVisibility(page, 'visible');
+  const conflict = page.getByTestId('draft-conflict');
+  await expect(conflict).toBeVisible();
+  expect((await storedDraft(page))?.data.BEANS.map((bean) => bean.name)).toContain('Renamed Lot');
+
+  await conflict.getByRole('button', { name: 'Load the newer version' }).click();
+  await expect(conflict).toBeHidden();
+  await expect(page.getByRole('button', { name: /Renamed Lot/ })).toBeVisible();
+  await expect(page.getByTestId('save-state')).toHaveText('Unsaved changes');
+});
+
+test('keeps the version open here when the user picks it over the other tab’s', async ({ page, context }) => {
+  await openBackup(page);
+  await expect.poll(async () => (await storedDraft(page))?.data.BEANS.length).toBe(2);
+  const other = await context.newPage();
+  await other.goto('/');
+  await renameUnusedLot(other, 'From the other tab');
+
+  await page.getByRole('button', { name: /Unused Lot/ }).click();
+  await page.getByTestId('bean-dialog').getByLabel('Name').fill('From here');
+  await page.getByTestId('bean-dialog').getByRole('button', { name: 'Save' }).click();
+  await page.getByTestId('draft-conflict').getByRole('button', { name: 'Keep this one' }).click();
+  await expect
+    .poll(async () => (await storedDraft(page))?.data.BEANS.map((bean) => bean.name))
+    .toContain('From here');
 });
 
 test('edits a brew and deletes another', async ({ page }) => {
@@ -719,6 +807,7 @@ test('asks before Escape or a tap outside throws away what was typed in a dialog
   await page.getByRole('button', { name: /Unused Lot/ }).click();
   await dialog.getByLabel('Name').fill('Typed but not saved');
   await page.keyboard.press('Escape');
+  await expect(page.getByRole('alertdialog', { name: 'Discard your changes?' })).toBeVisible();
   await expect(page.getByTestId('confirm-discard')).toBeVisible();
   await page.getByRole('button', { name: 'Keep editing' }).click();
   await expect(dialog.getByLabel('Name')).toHaveValue('Typed but not saved');
@@ -773,6 +862,54 @@ test('opens a backup dropped anywhere on the page instead of leaving the app', a
   await expect(page).toHaveURL(/\/$/);
 });
 
+/** Drops a backup on the page, outside any drop zone. */
+async function dropBackup(page: Page, data: object) {
+  await page.evaluate(
+    (bytes) => {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([new Uint8Array(bytes)], 'dropped.zip', { type: 'application/zip' }));
+      document.body.dispatchEvent(
+        new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }),
+      );
+    },
+    [...backupZip(data)],
+  );
+}
+
+test('asks before a dropped backup replaces what is typed in an open dialog', async ({ page }) => {
+  await openBackup(page);
+  await page.getByRole('button', { name: /Unused Lot/ }).click();
+  const dialog = page.getByTestId('bean-dialog');
+  await dialog.getByLabel('Name').fill('Typed');
+  const newer = backupData();
+  newer.BEANS[1]!['note'] = 'Newer note';
+
+  await dropBackup(page, newer);
+  const prompt = page.getByRole('alertdialog');
+  await expect(prompt).toContainText('Replace the open backup?');
+  await prompt.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(dialog.getByLabel('Name')).toHaveValue('Typed');
+
+  await dropBackup(page, newer);
+  await prompt.getByRole('button', { name: 'Replace' }).click();
+  // The dialog belonged to the old backup: saving it now would put the old record over the new one.
+  await expect(dialog).toBeHidden();
+  await page.getByRole('button', { name: /Unused Lot/ }).click();
+  await expect(dialog.getByLabel('Notes', { exact: true })).toHaveValue('Newer note');
+});
+
+test('starts with no filters when another backup replaces the open one', async ({ page }) => {
+  await openBackup(page);
+  await page.getByRole('searchbox', { name: 'Search beans' }).fill('unused');
+  await expect(page.getByTestId('beans-count')).toHaveText('Showing 1 of 2');
+  await dropBackup(page, {
+    ...backupData(),
+    BEANS: [{ name: 'Dropped Bean', config: { uuid: 'd1', unix_timestamp: 1 } }],
+  });
+  await expect(page.getByTestId('beans-count')).toHaveText('Showing 1 of 1');
+  await expect(page.getByRole('searchbox', { name: 'Search beans' })).toHaveValue('');
+});
+
 test('keeps the add buttons beside the file bar, and search at the same height, in every section', async ({
   page,
 }) => {
@@ -823,4 +960,77 @@ test('a dismissed save picker keeps the unsaved flag', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Close backup' })).toBeVisible();
   await page.getByRole('button', { name: 'Close backup' }).click();
   await expect(page.getByTestId('backup-editor')).toHaveCount(0);
+});
+
+test('keeps files in the zip it does not know, through a reload and an edit', async ({ page }) => {
+  await openBackup(page, undefined, { 'Beanconqueror_Water_1.json': '[{"kept":true}]' });
+  await renameUnusedLot(page, 'Renamed');
+  await page.reload();
+  await expect(page.getByRole('button', { name: /Renamed/ })).toBeVisible();
+  const files = unzipSync(new Uint8Array(await downloadBytes(page)));
+  expect(strFromU8(files['Beanconqueror_Water_1.json']!)).toBe('[{"kept":true}]');
+});
+
+test('warns when a part of the backup is missing, and keeps the rest', async ({ page }) => {
+  const brew = JSON.stringify([{ config: { uuid: 'brew-late', unix_timestamp: 1_700_000_000 } }]);
+  await openBackup(page, undefined, { 'Beanconqueror_Brews_2.json': brew });
+  const alert = page.getByTestId('missing-files');
+  await expect(alert).toContainText('Beanconqueror_Brews_1.json');
+  await expect(page.getByRole('tab', { name: 'Brews 2' })).toBeVisible();
+  await alert.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(alert).toBeHidden();
+});
+
+test('asks the browser to keep its storage once there is unsaved work', async ({ page }) => {
+  await page.evaluate(() => {
+    StorageManager.prototype.persist = () => {
+      document.body.dataset['persist'] = String(Number(document.body.dataset['persist'] ?? 0) + 1);
+      return Promise.resolve(true);
+    };
+  });
+  await openBackup(page);
+  const body = page.locator('body');
+  await expect(body).not.toHaveAttribute('data-persist');
+  await renameUnusedLot(page, 'Once');
+  await expect(body).toHaveAttribute('data-persist', '1');
+  await page.getByRole('button', { name: /Once/ }).click();
+  await page.getByTestId('bean-dialog').getByLabel('Name').fill('Twice');
+  await page.getByTestId('bean-dialog').getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('button', { name: /Twice/ })).toBeVisible();
+  await expect(body).toHaveAttribute('data-persist', '1');
+});
+
+test('has fields large enough for a phone not to zoom in on them', async ({ page, isMobile }) => {
+  const smallest = isMobile ? 16 : 14;
+  await openBackup(page);
+  const sizes = () =>
+    page
+      .locator('input:not([type=checkbox], [type=file]), select, textarea')
+      .evaluateAll((fields) => fields.map((field) => parseFloat(getComputedStyle(field).fontSize)));
+  expect(Math.min(...(await sizes()))).toBeGreaterThanOrEqual(smallest);
+  await page.getByRole('button', { name: /Unused Lot/ }).click();
+  await expect(page.getByTestId('bean-dialog')).toBeVisible();
+  expect(Math.min(...(await sizes()))).toBeGreaterThanOrEqual(smallest);
+});
+
+test('falls back to a plain download when the picked file can not be written', async ({ page }) => {
+  await page.evaluate(() => {
+    const fail = () => Promise.reject(new DOMException('The disk is full', 'AbortError'));
+    const abort = () => {
+      document.body.dataset['aborted'] = 'yes';
+      return Promise.resolve();
+    };
+    Object.assign(window, {
+      showSaveFilePicker: () =>
+        Promise.resolve({
+          createWritable: () => Promise.resolve({ write: fail, close: () => Promise.resolve(), abort }),
+        }),
+    });
+  });
+  await openBackup(page);
+  await renameUnusedLot(page, 'Renamed');
+  const backup = await downloadBackup(page);
+  expect((backup['BEANS'] as { name: string }[]).map((bean) => bean.name)).toContain('Renamed');
+  await expect(page.locator('body')).toHaveAttribute('data-aborted', 'yes');
+  await expect(page.getByTestId('save-state')).toHaveCount(0);
 });

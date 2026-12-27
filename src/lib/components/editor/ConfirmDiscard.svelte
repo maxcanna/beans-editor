@@ -5,11 +5,13 @@
   import { buttonClass } from './styles';
 
   interface Props {
+    /** What happens to the edits, when it isn't closing the form. */
+    body?: string;
     ondiscard: () => void;
     oncancel: () => void;
   }
 
-  let { ondiscard, oncancel }: Props = $props();
+  let { body = m.discard_body(), ondiscard, oncancel }: Props = $props();
 </script>
 
 <!-- Asked when Escape or a tap outside would close a form that has edits; the Cancel buttons close it as asked. -->
@@ -22,7 +24,10 @@
     >
       <div class="flex gap-3">
         <TriangleAlert class="size-5 shrink-0 text-danger" aria-hidden="true" />
-        <AlertDialog.Description class="text-sm">{m.discard_body()}</AlertDialog.Description>
+        <div class="flex flex-col gap-1">
+          <AlertDialog.Title class="font-semibold">{m.discard_title()}</AlertDialog.Title>
+          <AlertDialog.Description class="text-sm">{body}</AlertDialog.Description>
+        </div>
       </div>
       <div class="flex flex-wrap justify-end gap-2">
         <AlertDialog.Cancel class="{buttonClass} hover:bg-border/40">{m.replace_cancel()}</AlertDialog.Cancel>

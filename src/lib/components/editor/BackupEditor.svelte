@@ -10,12 +10,14 @@
   import {
     addRecord,
     brewsUsing,
+    countBrews,
     deleteRecord,
     findRecord,
     records,
     replaceRecord,
   } from '../../editor/records';
   import type { EditorSession } from '../../editor/session.svelte';
+  import LazyAddFromLink from '../LazyAddFromLink.svelte';
   import BeanDialog from './BeanDialog.svelte';
   import BeanList from './BeanList.svelte';
   import BrewDialog from './BrewDialog.svelte';
@@ -51,7 +53,6 @@
   let tab = $state<Editable>('BEANS');
   const filters = createFilters();
   let addingFromLink = $state(false);
-  const loadAddFromLink = () => import('../AddFromLink.svelte');
 
   // The tab strip scrolls sideways on a phone: fade its end while there is more to reach.
   let tabList = $state<HTMLElement | null>(null);
@@ -76,6 +77,9 @@
   const millOptions = $derived(options('MILL'));
   const names = $derived(nameIndex(data));
   const beanState = $derived(beanStates(data));
+  const beanBrews = $derived(countBrews(data, 'BEANS'));
+  const millBrews = $derived(countBrews(data, 'MILL'));
+  const methodBrews = $derived(countBrews(data, 'PREPARATION'));
 
   function openRecord(key: Editable, uuid: string) {
     const record = findRecord(data, key, uuid);
@@ -105,7 +109,7 @@
     { key: 'PREPARATION', label: () => m.tab_methods() },
   ] as const;
 
-  const bytes = () => writeBackup(data);
+  const bytes = () => writeBackup(data, session.otherFiles);
 
   async function downloadBackup() {
     // A dismissed save picker must not clear the unsaved flag.
@@ -197,7 +201,7 @@
         <BeanList
           {beans}
           filters={filters.beans}
-          brewCount={(uuid) => brewsUsing(data, 'BEANS', uuid)}
+          brewCount={(uuid) => beanBrews.get(uuid) ?? 0}
           onopen={(uuid) => openRecord('BEANS', uuid)}
         />
       {/if}
@@ -224,7 +228,7 @@
           kind="MILL"
           filter={filters.mills}
           items={records(data, 'MILL')}
-          brewCount={(uuid) => brewsUsing(data, 'MILL', uuid)}
+          brewCount={(uuid) => millBrews.get(uuid) ?? 0}
           onopen={(uuid) => openRecord('MILL', uuid)}
         />
       {/if}
@@ -236,7 +240,7 @@
           kind="PREPARATION"
           filter={filters.methods}
           items={records(data, 'PREPARATION')}
-          brewCount={(uuid) => brewsUsing(data, 'PREPARATION', uuid)}
+          brewCount={(uuid) => methodBrews.get(uuid) ?? 0}
           onopen={(uuid) => openRecord('PREPARATION', uuid)}
         />
       {/if}
@@ -283,14 +287,12 @@
 {/if}
 
 {#if addingFromLink}
-  {#await loadAddFromLink() then { default: AddFromLink }}
-    <AddFromLink
-      {maxRating}
-      onclose={() => (addingFromLink = false)}
-      onadd={(bean) => {
-        session.update((d) => addRecord(d, 'BEANS', bean));
-        addingFromLink = false;
-      }}
-    />
-  {/await}
+  <LazyAddFromLink
+    {maxRating}
+    onclose={() => (addingFromLink = false)}
+    onadd={(bean) => {
+      session.update((d) => addRecord(d, 'BEANS', bean));
+      addingFromLink = false;
+    }}
+  />
 {/if}

@@ -36,6 +36,7 @@ const root = protobuf.Root.fromJSON({
         note: { type: 'string', id: 4 },
         roaster: { type: 'string', id: 5 },
         roast: { type: 'uint64', id: 7 },
+        roast_range: { type: 'double', id: 8 },
         beanMix: { type: 'uint64', id: 9 },
         roast_custom: { type: 'string', id: 10 },
         aromatics: { type: 'string', id: 11 },
@@ -91,7 +92,6 @@ const bean: SharedBean = {
       fob_price: 8,
     },
   ],
-  external_images: ['https://example.com/guji.jpg'],
 };
 
 describe('bean links', () => {
@@ -117,6 +117,15 @@ describe('bean links', () => {
       frozenNote: 'Top shelf',
     };
     expect(encodeBean(frozen)).toEqual(encodeBean(bean));
+  });
+
+  it('sends half roast levels as a double and whole ones as a uint, which older app versions read too', () => {
+    const plain = encodeBean({ name: 'x' });
+    const field = (roast_range: number) => [...encodeBean({ name: 'x', roast_range }).slice(plain.length)];
+    expect(decode(encodeBean({ name: 'x', roast_range: 3.5 }))).toEqual({ name: 'x', roast_range: 3.5 });
+    expect(field(3.5)[0]).toBe(8 * 8 + 1);
+    expect(field(4)).toEqual([8 * 8, 4]);
+    expect(field(0)).toEqual([]);
   });
 
   it('leaves out fields that are not set', () => {
@@ -146,6 +155,25 @@ describe('bean links', () => {
       'https://shop.example/guji',
     );
     expect(findSharedUrl('no link here', undefined)).toBeUndefined();
+  });
+
+  it('is not slowed down by a long run of punctuation', () => {
+    const start = performance.now();
+    expect(findSharedUrl(`https://shop.example/guji${')'.repeat(100_000)}`)?.href).toBe(
+      'https://shop.example/guji',
+    );
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+
+  it.each([
+    ['Look (https://shop.example/guji)', 'https://shop.example/guji'],
+    ['Try https://shop.example/guji.', 'https://shop.example/guji'],
+    ['“https://shop.example/guji”, really?', 'https://shop.example/guji'],
+    ['[https://shop.example/guji]!', 'https://shop.example/guji'],
+    ['https://shop.example/guji_(natural)', 'https://shop.example/guji_(natural)'],
+    ['https://shop.example/guji.html?v=1', 'https://shop.example/guji.html?v=1'],
+  ])('leaves out the punctuation around a link: %s', (text, href) => {
+    expect(findSharedUrl(text)?.href).toBe(href);
   });
 });
 

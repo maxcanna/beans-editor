@@ -1,5 +1,6 @@
 import type { BackupRecord } from '../formats/backup/schema';
 import type { SharedBean } from '../beanlink/bean-link';
+import { ORIGIN_TEXT } from '../beanlink/origin';
 import type { Blend, FreezingStorage, RoastingType, Roast } from '../formats/backup/enums';
 import { ROASTING_TYPES } from '../formats/backup/enums';
 import { newConfig } from './records';
@@ -22,6 +23,8 @@ export interface BeanOrigin {
   percentage: number | null;
   purchasing_price: number | null;
   fob_price: number | null;
+  /** Which of the bean's stored origins this one is, so its extra keys stay with it; unset on a new one. */
+  stored?: number;
 }
 
 export interface BeanForm {
@@ -38,6 +41,8 @@ export interface BeanForm {
   bean_roasting_type: RoastingType;
   roast: Roast;
   roast_custom: string;
+  /** The app's second "Degree of Roast", a scale from 0 (not set) to MAX_ROAST_RANGE in half steps. */
+  roast_range: number | null;
   beanMix: Blend;
   weight: number | null;
   cost: number | null;
@@ -51,18 +56,6 @@ export interface BeanForm {
   finished: boolean;
   bean_information: BeanOrigin[];
 }
-
-const ORIGIN_TEXT = [
-  'country',
-  'region',
-  'farm',
-  'farmer',
-  'elevation',
-  'variety',
-  'processing',
-  'harvest_time',
-  'certification',
-] as const;
 
 /** The form fields that hold a local day but are stored as an ISO timestamp. */
 const DATE_KEYS = ['buyDate', 'roastingDate', 'bestDate', 'frozenDate', 'unfrozenDate'] as const;
@@ -135,6 +128,7 @@ export function beanForm(bean: BackupRecord): BeanForm {
     bean_roasting_type: (text(b['bean_roasting_type']) || 'UNKNOWN') as RoastingType,
     roast: (text(b['roast']) || 'UNKNOWN') as Roast,
     roast_custom: text(b['roast_custom']),
+    roast_range: num(b['roast_range']),
     beanMix: (text(b['beanMix']) || 'UNKNOWN') as Blend,
     weight: num(b['weight']),
     cost: num(b['cost']),
@@ -146,7 +140,8 @@ export function beanForm(bean: BackupRecord): BeanForm {
     note: text(b['note']),
     rating: num(b['rating']),
     finished: b['finished'] === true,
-    bean_information: origins.map((o) => ({
+    bean_information: origins.map((o, stored) => ({
+      stored,
       ...Object.fromEntries(ORIGIN_TEXT.map((k) => [k, text(o[k])])),
       percentage: num(o['percentage']),
       purchasing_price: num(o['purchasing_price']),
@@ -178,8 +173,8 @@ export function applyBeanForm(bean: BackupRecord, form: BeanForm): BackupRecord 
     const old = Array.isArray(b['bean_information'])
       ? (b['bean_information'] as Record<string, unknown>[])
       : [];
-    out['bean_information'] = form.bean_information.map((origin, i) => ({
-      ...old[i],
+    out['bean_information'] = form.bean_information.map(({ stored, ...origin }) => ({
+      ...(stored === undefined ? {} : old[stored]),
       ...origin,
       // The app stores 0 for empty numbers (IBeanInformation).
       percentage: origin.percentage ?? 0,
@@ -247,7 +242,21 @@ export function newBean(now = Date.now()): BackupRecord {
   };
 }
 
-export type BeanErrors = Partial<Record<keyof BeanForm, 'required' | 'negative' | 'range' | 'percentage'>>;
+export type BeanErrors = Partial<
+  Record<
+    keyof BeanForm,
+    'required' | 'negative' | 'range' | 'percentage' | 'origin_percentage' | 'origin_price'
+  >
+>;
+
+/** The end of the app's roast level slider (bean-general-information.component.html). */
+export const MAX_ROAST_RANGE = 5;
+
+/** Far above any real amount, and small enough for the whole-number fields of a link (uint32). */
+const MAX_AMOUNT = 1_000_000_000;
+
+export const isPercentage = (value: number | null) => value === null || (value >= 0 && value <= 100);
+export const isAmount = (value: number | null) => value === null || (value >= 0 && value <= MAX_AMOUNT);
 
 /** Problems that stop a bean form from saving. `maxRating` is the backup's SETTINGS.bean_rating (default 5). */
 export function validateBean(form: BeanForm, maxRating = 5): BeanErrors {
@@ -255,12 +264,38 @@ export function validateBean(form: BeanForm, maxRating = 5): BeanErrors {
   if (form.name.trim() === '') errors.name = 'required';
   for (const key of ['weight', 'cost'] as const) {
     const value = form[key];
-    if (value !== null && value < 0) errors[key] = 'negative';
+    if (!isAmount(value)) errors[key] = (value ?? 0) < 0 ? 'negative' : 'range';
   }
   if (form.rating !== null && (form.rating < 0 || form.rating > maxRating)) errors.rating = 'range';
+  if (form.roast_range !== null && (form.roast_range < 0 || form.roast_range > MAX_ROAST_RANGE)) {
+    errors.roast_range = 'range';
+  }
   const total = form.bean_information.reduce((sum, o) => sum + (o.percentage ?? 0), 0);
-  if (total > 100) errors.bean_information = 'percentage';
+  if (form.bean_information.some((o) => !isPercentage(o.percentage))) {
+    errors.bean_information = 'origin_percentage';
+  } else if (total > 100) errors.bean_information = 'percentage';
+  else if (form.bean_information.some((o) => !isAmount(o.purchasing_price) || !isAmount(o.fob_price))) {
+    errors.bean_information = 'origin_price';
+  }
   return errors;
+}
+
+export type BeanWarnings = Partial<
+  Record<'bestDate' | 'frozenDate' | 'unfrozenDate', 'before_roast' | 'before_freeze' | 'not_frozen'>
+>;
+
+/**
+ * Dates that contradict each other. They don't stop a bean from saving, since a backup may already
+ * hold them. Buying before the roast date is fine: that's a pre-order.
+ */
+export function dateWarnings(form: BeanForm): BeanWarnings {
+  const { roastingDate, bestDate, frozenDate, unfrozenDate } = form;
+  const warnings: BeanWarnings = {};
+  if (bestDate && bestDate < roastingDate) warnings.bestDate = 'before_roast';
+  if (frozenDate && frozenDate < roastingDate) warnings.frozenDate = 'before_roast';
+  if (unfrozenDate && !frozenDate) warnings.unfrozenDate = 'not_frozen';
+  else if (unfrozenDate && unfrozenDate < frozenDate) warnings.unfrozenDate = 'before_freeze';
+  return warnings;
 }
 
 export interface BeanFilter {
@@ -328,6 +363,7 @@ export function beanFormFromShared(shared: SharedBean): BeanForm {
     bean_roasting_type: shared.bean_roasting_type ?? 'UNKNOWN',
     roast: shared.roast ?? 'UNKNOWN',
     roast_custom: shared.roast_custom ?? '',
+    roast_range: shared.roast_range ?? null,
     beanMix: shared.beanMix ?? base.beanMix,
     weight: shared.weight ?? null,
     cost: shared.cost ?? null,
@@ -368,6 +404,7 @@ export function sharedFromBeanForm(form: BeanForm): SharedBean {
     bean_roasting_type: form.bean_roasting_type === 'UNKNOWN' ? undefined : form.bean_roasting_type,
     roast: form.roast === 'UNKNOWN' ? undefined : form.roast,
     roast_custom: form.roast === 'CUSTOM_ROAST' ? str(form.roast_custom) : undefined,
+    roast_range: form.roast_range || undefined,
     beanMix: form.beanMix === 'UNKNOWN' ? undefined : form.beanMix,
     weight: form.weight || undefined,
     cost: form.cost || undefined,

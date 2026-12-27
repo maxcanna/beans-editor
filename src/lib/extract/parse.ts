@@ -4,6 +4,7 @@
  */
 import type { RoastingType } from '../formats/backup/enums';
 import { nameFromUrl, type SharedBean, type SharedOrigin } from '../beanlink/bean-link';
+import { ORIGIN_TEXT } from '../beanlink/origin';
 
 /** The subset of Shopify's `/products/<handle>.json` the extractor reads. */
 export interface ShopifyProduct {
@@ -248,18 +249,6 @@ for (const [field, labels] of Object.entries(LABELS) as [Field, string[]][]) {
   for (const label of labels) if (!LABEL_TO_FIELD.has(label)) LABEL_TO_FIELD.set(label, field);
 }
 
-const ORIGIN_KEYS: OriginKey[] = [
-  'country',
-  'region',
-  'farm',
-  'farmer',
-  'elevation',
-  'variety',
-  'processing',
-  'harvest_time',
-  'certification',
-];
-
 /** Normalizes a label for lookup: lower case, no markup, no trailing colon. */
 function labelKey(text: string): string {
   return text
@@ -270,16 +259,18 @@ function labelKey(text: string): string {
     .trim();
 }
 
-/** Strips Markdown emphasis, images and links (keeping link text) from a line. */
+/**
+ * Strips Markdown emphasis, images and links (keeping link text) from a line. The patterns stop at the next opening
+ * bracket: a page full of unclosed ones would otherwise be read to its end once for each, and freeze the tab.
+ */
 function plain(line: string): string {
   return line
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/<[^>]+>/g, ' ')
+    .replace(/!\[[^[\]]*\]\([^()]*\)/g, '')
+    .replace(/\[([^[\]]*)\]\([^()]*\)/g, '$1')
+    .replace(/<[^<>]+>/g, ' ')
     .replace(/[*_`]+/g, '')
     .replace(/^\s*(?:#{1,6}|[-+•·>]|\d+\.)\s+/, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
+    .replace(ENTITY, decodeEntity)
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -378,8 +369,13 @@ export function parseWeight(text: string | undefined): number | undefined {
   return undefined;
 }
 
-const PRICE =
-  /(?:[€$£]|EUR|USD|GBP|CHF|RON|lei|kr)\s?(\d{1,4}(?:[.,]\d{1,2})?)|(\d{1,4}(?:[.,]\d{1,2})?)\s?(?:[€$£]|EUR|USD|GBP|CHF|RON|lei|kr)(?![a-z])/i;
+const CURRENCY = String.raw`(?:[€$£]|EUR|USD|GBP|CHF|RON|lei|kr)`;
+/** "18", "18,50", and with thousands separators "1,250.00", "1.250,00", "1'250". */
+const AMOUNT = String.raw`(\d{1,3}(?:[.,'’]\d{3})+(?:[.,]\d{1,2})?|\d{1,4}(?:[.,]\d{1,2})?)(?!\d)`;
+const PRICE = new RegExp(
+  String.raw`${CURRENCY}\s?${AMOUNT}|(?<!\d|\d[.,'’])${AMOUNT}\s?${CURRENCY}(?![a-z])`,
+  'i',
+);
 /**
  * Lines whose amounts aren't the product's price. Short words match whole words only ("over" must not
  * catch "Discover", "free" must not catch "freeze-dried"); the others are prefixes ("spedizione", "saved").
@@ -395,7 +391,9 @@ export function parsePrice(text: string | undefined): number | undefined {
   if (!text || NOT_A_PRICE.test(text)) return undefined;
   const match = text.match(PRICE);
   if (!match) return undefined;
-  const value = parseFloat((match[1] ?? match[2] ?? '').replace(',', '.'));
+  // One or two digits after the last separator are decimals; every other separator only groups digits.
+  const [, whole = '', decimals = '0'] = /^(.*?)(?:[.,](\d{1,2}))?$/.exec(match[1] ?? match[2] ?? '') ?? [];
+  const value = parseFloat(`${whole.replace(/\D/g, '')}.${decimals}`);
   return Number.isFinite(value) && value > 0 ? value : undefined;
 }
 
@@ -414,16 +412,60 @@ export function parseRoastingType(text: string | undefined): RoastingType | unde
 
 const DECAF = /\bdecaf|decaffeinat|entkoffeiniert|descafeinado|décaféiné|\bdeca\b/i;
 
+const ENTITY = /&(?:#(\d{1,7})|#x([\da-f]{1,6})|([a-z]+));/gi;
+const ENTITIES = new Map(
+  Object.entries({
+    amp: '&',
+    lt: '<',
+    gt: '>',
+    quot: '"',
+    apos: "'",
+    nbsp: ' ',
+    ndash: '–',
+    mdash: '—',
+    lsquo: '‘',
+    rsquo: '’',
+    ldquo: '“',
+    rdquo: '”',
+    laquo: '«',
+    raquo: '»',
+    hellip: '…',
+    deg: '°',
+    middot: '·',
+    bull: '•',
+    euro: '€',
+    pound: '£',
+    szlig: 'ß',
+  }),
+);
+/** `&eacute;` and the like, as the letter and a combining accent. */
+const ACCENTS = new Map(
+  Object.entries({
+    grave: '\u0300',
+    acute: '\u0301',
+    circ: '\u0302',
+    tilde: '\u0303',
+    uml: '\u0308',
+    cedil: '\u0327',
+  }),
+);
+
+/** The character of an HTML entity, or the text as it was when it isn't one seen on shop pages. */
+function decodeEntity(entity: string, decimal?: string, hex?: string, name = ''): string {
+  const code = decimal ? Number(decimal) : hex ? parseInt(hex, 16) : undefined;
+  if (code !== undefined) return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : entity;
+  const accent = ACCENTS.get(name.slice(1));
+  return accent ? (name.charAt(0) + accent).normalize('NFC') : (ENTITIES.get(name) ?? entity);
+}
+
 function htmlToText(html: string): string {
   return html
     .replace(/<\s*(br|\/p|\/li|\/tr|\/h\d|\/div)\s*\/?>/gi, '\n')
     .replace(/<\s*\/t[dh]\s*>/gi, ' | ')
-    .replace(/<\s*t[dh][^>]*>/gi, '')
-    .replace(/<\s*tr[^>]*>/gi, '| ')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&#39;|&rsquo;/g, "'");
+    .replace(/<\s*t[dh][^<>]*>/gi, '')
+    .replace(/<\s*tr[^<>]*>/gi, '| ')
+    .replace(/<[^<>]+>/g, '')
+    .replace(ENTITY, decodeEntity);
 }
 
 /** Jina's header block: `Title: …`, `URL Source: …`, then `Markdown Content:`. */
@@ -454,6 +496,27 @@ function pickVariant(product: ShopifyProduct, url: URL) {
   );
 }
 
+/** Option names, and values under a name that doesn't say, that are about grinding the beans. */
+const GRIND_NAME = /grind|ground|macina|mahl|mouture|moulu|molienda|molido|moagem|mo[ií]do/i;
+const WHOLE_BEAN =
+  /^\s*(?:whole[- ]?beans?|in grani|ganze bohnen?|en grains?|grains? entiers?|en grano|grano entero|em gr[aã]os?)/i;
+
+/**
+ * The variant's title and the shop's option values, without the grind: "Whole bean, Filter, Espresso" is how a bag
+ * can be ground, not how it was roasted.
+ */
+function roastOptions(product: ShopifyProduct, variantTitle = ''): { variant: string; all: string } {
+  const options = product.options ?? [];
+  const grind = options.map(
+    (o) => GRIND_NAME.test(o.name ?? '') || (o.values ?? []).some((value) => WHOLE_BEAN.test(value)),
+  );
+  // Shopify joins the chosen values in the order of the options.
+  const parts = variantTitle.split(' / ');
+  const variant = parts.length === options.length ? parts.filter((_, i) => !grind[i]) : parts;
+  const values = options.filter((_, i) => !grind[i]).flatMap((o) => o.values ?? []);
+  return { variant: variant.join(' / '), all: values.join(' / ') };
+}
+
 function fromShopify(product: ShopifyProduct, url: URL): { bean: Partial<SharedBean>; prose: string } {
   const bean: Partial<SharedBean> = {};
   if (product.title) bean.name = product.title.trim();
@@ -465,16 +528,17 @@ function fromShopify(product: ShopifyProduct, url: URL): { bean: Partial<SharedB
   const price = Number(variant?.price);
   if (Number.isFinite(price) && price > 0) bean.cost = price;
   const tags = Array.isArray(product.tags) ? product.tags.join(', ') : (product.tags ?? '');
+  const roast = roastOptions(product, variant?.title);
   bean.bean_roasting_type =
-    parseRoastingType(variant?.title) ?? parseRoastingType(optionText) ?? parseRoastingType(tags);
+    parseRoastingType(roast.variant) ?? parseRoastingType(roast.all) ?? parseRoastingType(tags);
   if (variant?.barcode && /^\d{8,14}$/.test(variant.barcode)) bean.ean_article_number = variant.barcode;
-  return { bean, prose: htmlToText(product.body_html ?? '') };
+  return { bean, prose: htmlToText((product.body_html ?? '').slice(0, MAX_TEXT)) };
 }
 
 function fromText(text: string): { bean: Partial<SharedBean>; origin: SharedOrigin } {
   const fields = labelledFields(text);
   const origin: SharedOrigin = {};
-  for (const key of ORIGIN_KEYS) if (fields[key]) origin[key] = fields[key];
+  for (const key of ORIGIN_TEXT) if (fields[key]) origin[key] = fields[key];
   const bean: Partial<SharedBean> = {
     name: fields.name,
     roaster: fields.roaster,
@@ -522,7 +586,7 @@ export function extractBean(url: URL, page: { markdown?: string; shopify?: Shopi
   if (page.shopify) {
     const shop = fromShopify(page.shopify, url);
     fill(bean, shop.bean);
-    const prose = fromText(shop.prose.slice(0, MAX_TEXT));
+    const prose = fromText(shop.prose);
     fill(bean, prose.bean);
     fill(origin, prose.origin);
   }

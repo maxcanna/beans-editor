@@ -3,6 +3,7 @@
   import { Dialog } from 'bits-ui';
   import type { Snippet } from 'svelte';
   import { m } from '$paraglide/messages';
+  import { trackEdits } from '../../editor/open-forms.svelte';
   import ConfirmDiscard from './ConfirmDiscard.svelte';
 
   interface Props {
@@ -33,6 +34,7 @@
   }: Props = $props();
 
   let confirmingDiscard = $state(false);
+  trackEdits(() => dirty);
 
   function guardClose(event: Event) {
     if (!dirty || busy || confirmingDiscard) return;

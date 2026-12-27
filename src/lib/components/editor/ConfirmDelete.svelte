@@ -27,7 +27,12 @@
     >
       <div class="flex gap-3">
         <TriangleAlert class="size-5 shrink-0 text-danger" aria-hidden="true" />
-        <AlertDialog.Description class="text-sm">{blocked ?? confirm}</AlertDialog.Description>
+        <div class="flex flex-col gap-1">
+          <AlertDialog.Title class="font-semibold">
+            {blocked ? m.delete_blocked_title() : m.delete_title()}
+          </AlertDialog.Title>
+          <AlertDialog.Description class="text-sm">{blocked ?? confirm}</AlertDialog.Description>
+        </div>
       </div>
       <div class="flex flex-wrap justify-end gap-2">
         <AlertDialog.Cancel class="{buttonClass} hover:bg-border/40">{m.bean_cancel()}</AlertDialog.Cancel>

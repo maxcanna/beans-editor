@@ -1,6 +1,6 @@
 # Beans Editor
 
-Edit [Beanconqueror](https://beanconqueror.com) backups (`.zip`) right in your browser. The backup is the only Beanconqueror file that holds everything, so it's the only one Beans Editor reads and writes: nothing is lost on the way back into the app. There's no backend, the app works offline once installed, and your files never leave your device.
+Edit [Beanconqueror](https://beanconqueror.com) backups (`.zip`) right in your browser. The backup is the only Beanconqueror file that holds everything, so it's the only one Beans Editor reads and writes: nothing is lost on the way back into the app. There's no backend, the app works offline once installed, and your files never leave your device. Adding a bean from a URL is the one thing that uses an outside service: the product page's address goes to [Jina Reader](https://jina.ai/reader/), which fetches the page.
 
 ## Features
 
@@ -29,11 +29,11 @@ yarn build && yarn preview
 
 ## Scripts
 
-| Script          | What it does                                                                             |
-| --------------- | ---------------------------------------------------------------------------------------- |
-| `yarn validate` | Type check, lint, format check, unit tests, build and bundle-size budget                 |
-| `yarn test:e2e` | Playwright tests (desktop + Android emulation), including offline and share-target flows |
-| `yarn deploy`   | Build and deploy to Cloudflare                                                           |
+| Script          | What it does                                                                                                |
+| --------------- | ----------------------------------------------------------------------------------------------------------- |
+| `yarn validate` | Type check, lint, format check, unit tests, build and bundle-size budget                                    |
+| `yarn test:e2e` | Playwright tests (Chromium and WebKit, desktop + phone emulation), including offline and share-target flows |
+| `yarn deploy`   | Build and deploy to Cloudflare                                                                              |
 
 ## Deploying
 

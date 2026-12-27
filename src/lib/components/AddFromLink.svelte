@@ -13,7 +13,8 @@
     sharedFromBeanForm,
     validateBean,
   } from '../editor/beans';
-  import { ReadError, readBean } from '../extract/read';
+  import { trackEdits } from '../editor/open-forms.svelte';
+  import { ReadError, readBean, type ReadErrorKind } from '../extract/read';
   import BeanFields from './editor/BeanFields.svelte';
   import ConfirmDiscard from './editor/ConfirmDiscard.svelte';
   import { buttonClass, inputClass, labelClass, primaryButtonClass } from './editor/styles';
@@ -37,6 +38,8 @@
   let input = $state('');
   let error = $state<string | null>(null);
   let online = $state(navigator.onLine);
+  /** A URL came in while offline: it's read as soon as the connection is back. */
+  let waitingForNetwork = false;
   /** The review form: the same fields as the bean dialog, so a bean looks alike wherever it's edited. */
   let form = $state(beanForm(newBean()));
   let submitted = $state(false);
@@ -47,14 +50,26 @@
   let readingHost = $state('');
   /** The review form as it was filled in, to tell whether the user has edited it since. */
   let baseline = '';
-  let confirmingDiscard = $state(false);
+  /** Where the user was going when asked about their edits. */
+  let confirmingDiscard = $state<'close' | 'back' | null>(null);
   const dirty = $derived(step === 'review' && JSON.stringify(form) !== baseline);
+  trackEdits(() => dirty);
 
   /** Escape or a tap outside would drop edits made on the review form: ask first. */
   function guardClose(event: Event) {
     if (!dirty || confirmingDiscard) return;
     event.preventDefault();
-    confirmingDiscard = true;
+    confirmingDiscard = 'close';
+  }
+  /** Back to the URL. The form is filled in again from there, so edits would be lost: ask first. */
+  function back() {
+    if (dirty && !confirmingDiscard) {
+      confirmingDiscard = 'back';
+      return;
+    }
+    confirmingDiscard = null;
+    step = 'link';
+    opening = null;
   }
   function leave() {
     clearTimeout(typingTimer);
@@ -94,6 +109,13 @@
 
   const link = $derived(valid ? beanLink(sharedFromBeanForm(form)) : undefined);
 
+  const READ_ERRORS: Record<ReadErrorKind, () => string> = {
+    dead: m.link_dead,
+    blocked: m.link_blocked,
+    'rate-limited': m.link_rate_limited,
+    unreachable: m.link_unreachable,
+  };
+
   async function read(text = input) {
     clearTimeout(typingTimer);
     const url = findSharedUrl(text);
@@ -101,6 +123,7 @@
       error = m.link_invalid();
       return;
     }
+    waitingForNetwork = !online;
     if (!online) return;
     error = null;
     readingHost = url.hostname.replace(/^www\./, '');
@@ -118,18 +141,14 @@
     } catch (e) {
       if (mine.signal.aborted) return;
       step = 'link';
-      error =
-        e instanceof ReadError && e.kind === 'dead'
-          ? m.link_dead()
-          : e instanceof ReadError && e.kind === 'rate-limited'
-            ? m.link_rate_limited()
-            : m.link_unreachable();
+      error = READ_ERRORS[e instanceof ReadError ? e.kind : 'unreachable']();
     }
   }
 
   /** Stops reading, or skips it: the form opens with what the link itself says. */
   function fillByHand() {
     clearTimeout(typingTimer);
+    waitingForNetwork = false;
     controller?.abort();
     const url = findSharedUrl(input);
     form = beanFormFromShared(url ? { name: nameFromUrl(url), url: url.href } : { name: '' });
@@ -157,8 +176,15 @@
     error = null;
     const url = findSharedUrl(input);
     // Only a link that could be complete: a pause mid-typing must not send half an address to the reader.
-    if (!online || !url || !looksComplete(url)) return;
+    const complete = url !== undefined && looksComplete(url);
+    waitingForNetwork = complete && !online;
+    if (!complete || !online) return;
     typingTimer = setTimeout(() => void read(), 1000);
+  }
+
+  function onOnline() {
+    online = true;
+    if (waitingForNetwork) void read();
   }
 
   onMount(() => {
@@ -170,7 +196,7 @@
   });
 </script>
 
-<svelte:window onoffline={() => (online = false)} ononline={() => (online = true)} />
+<svelte:window onoffline={() => (online = false)} ononline={onOnline} />
 <svelte:document onvisibilitychange={onVisibilityChange} />
 
 <Dialog.Root open onOpenChange={(open) => !open && leave()}>
@@ -302,14 +328,7 @@
               </span>
             {/if}
           </p>
-          <button
-            type="button"
-            class="{buttonClass} hover:bg-border/40"
-            onclick={() => {
-              step = 'link';
-              opening = null;
-            }}
-          >
+          <button type="button" class="{buttonClass} hover:bg-border/40" onclick={back}>
             {m.link_back()}
           </button>
           {#if onadd}
@@ -341,7 +360,11 @@
         </footer>
       {/if}
       {#if confirmingDiscard}
-        <ConfirmDiscard ondiscard={leave} oncancel={() => (confirmingDiscard = false)} />
+        <ConfirmDiscard
+          body={confirmingDiscard === 'back' ? m.discard_back_body() : undefined}
+          ondiscard={confirmingDiscard === 'back' ? back : leave}
+          oncancel={() => (confirmingDiscard = null)}
+        />
       {/if}
     </Dialog.Content>
   </Dialog.Portal>

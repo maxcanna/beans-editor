@@ -33,8 +33,13 @@ export const backupData = (): {
   VERSION: [{ app: 'test' }],
 });
 
-export const backupZip = (data: object = backupData()) =>
-  Buffer.from(zipSync({ 'Beanconqueror.json': strToU8(JSON.stringify(data)) }));
+export const backupZip = (data: object = backupData(), otherFiles: Record<string, string> = {}) =>
+  Buffer.from(
+    zipSync({
+      'Beanconqueror.json': strToU8(JSON.stringify(data)),
+      ...Object.fromEntries(Object.entries(otherFiles).map(([name, text]) => [name, strToU8(text)])),
+    }),
+  );
 
 /** Reads Beanconqueror.json from a downloaded backup. */
 export function readBackupJson(bytes: Buffer): Record<string, unknown> {

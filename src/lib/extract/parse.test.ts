@@ -97,6 +97,15 @@ describe('parsePrice', () => {
     expect(parsePrice('Prezzo: 18,00 €')).toBe(18);
   });
 
+  it('reads thousands separators', () => {
+    expect(parsePrice('$1,250.00')).toBe(1250);
+    expect(parsePrice('1.250,00 €')).toBe(1250);
+    expect(parsePrice("CHF 1'250.50")).toBe(1250.5);
+    expect(parsePrice('12.500 €')).toBe(12500);
+    expect(parsePrice('1250 kr')).toBe(1250);
+    expect(parsePrice('€18.5')).toBe(18.5);
+  });
+
   it('skips shipping thresholds', () => {
     expect(parsePrice('Free shipping over €50')).toBeUndefined();
     expect(parsePrice('Spedizione gratuita sopra 40 €')).toBeUndefined();
@@ -259,6 +268,52 @@ Roasted on 15 September 2026, shipped the next day.
       bean_roasting_type: 'FILTER',
       bean_information: [{ country: 'Burundi', processing: 'Washed', elevation: '1800 m' }],
     });
+  });
+
+  it('does not take the grind a shop offers for the roast type', () => {
+    const url = new URL('https://shop.example/products/kenya-aa');
+    const product = (name: string, title: string) => ({
+      title: 'Kenya AA',
+      options: [
+        { name: 'Size', values: ['250g', '1kg'] },
+        { name, values: ['Whole Bean', 'Espresso', 'Filter', 'Moka'] },
+      ],
+      variants: [{ title }],
+    });
+    const type = (shopify: object) => extractBean(url, { shopify }).bean_roasting_type;
+    expect(type(product('Grind', '250g / Whole Bean'))).toBeUndefined();
+    expect(type(product('Macinatura', '250g / Espresso'))).toBeUndefined();
+    // The values give the grind away when the name doesn't.
+    expect(type(product('Style', '250g / Espresso'))).toBeUndefined();
+    expect(type({ ...product('Grind', '250g / Espresso'), tags: 'filter' })).toBe('FILTER');
+    // An option that is about the roast still counts.
+    const roast = [
+      { name: 'Size', values: ['250g'] },
+      { name: 'Roast', values: ['Filter', 'Espresso'] },
+    ];
+    expect(type({ options: roast, variants: [{ title: '250g / Espresso' }] })).toBe('ESPRESSO');
+    expect(type({ options: roast, variants: [{ title: '250g' }] })).toBe('OMNI');
+    const both = [{ name: 'Type', values: ['Filter, whole beans', 'Espresso, whole beans'] }];
+    expect(type({ options: both, variants: [{ title: 'Filter, whole beans' }] })).toBe('FILTER');
+  });
+
+  it('decodes HTML entities in what it reads', () => {
+    const url = new URL('https://a.example/products/x');
+    const body_html =
+      '<p>Farm: Finca &quot;La Esperanza&quot;</p><p>Region: Quind&iacute;o &#8211; Bogot&#xE1;</p>';
+    expect(extractBean(url, { shopify: { body_html } }).bean_information).toEqual([
+      { farm: 'Finca "La Esperanza"', region: 'Quindío – Bogotá' },
+    ]);
+    expect(
+      extractBean(url, { markdown: 'Region: Nari&ntilde;o &amp; Cauca &foo;' }).bean_information,
+    ).toEqual([{ region: 'Nariño & Cauca &foo' }]);
+  });
+
+  it.each(['<', '![', '[', '&', '| '])('is not slowed down by a page full of "%s"', (text) => {
+    const page = text.repeat(200_000 / text.length);
+    const start = performance.now();
+    extractBean(new URL('https://a.example/p/x'), { markdown: page, shopify: { body_html: page } });
+    expect(performance.now() - start).toBeLessThan(2000);
   });
 
   it('falls back to the URL for the name and the host for the roaster', () => {

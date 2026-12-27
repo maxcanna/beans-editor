@@ -1,4 +1,5 @@
 import type { Blend, FreezingStorage, Roast, RoastingType } from '../formats/backup/enums';
+import { ORIGIN_TEXT } from './origin';
 import { ProtoWriter } from './proto';
 
 /** An origin as BeanInformation carries it. */
@@ -42,6 +43,8 @@ export interface SharedBean {
   note?: string;
   roast?: Roast;
   roast_custom?: string;
+  /** The roast level, 0 to 5 in half steps. */
+  roast_range?: number;
   beanMix?: Blend;
   bean_roasting_type?: RoastingType;
   aromatics?: string;
@@ -53,8 +56,6 @@ export interface SharedBean {
   url?: string;
   ean_article_number?: string;
   bean_information?: SharedOrigin[];
-  /** Image URLs the app downloads as attachments. */
-  external_images?: string[];
 }
 
 // Proto enum numbers, in bean.proto order.
@@ -77,18 +78,6 @@ const ROAST_NUMBERS: Record<Roast, number> = {
 const BLEND_NUMBERS: Record<Blend, number> = { UNKNOWN: 0, SINGLE_ORIGIN: 1, BLEND: 2 };
 const ROASTING_TYPE_NUMBERS: Record<RoastingType, number> = { UNKNOWN: 0, FILTER: 1, ESPRESSO: 2, OMNI: 3 };
 
-const ORIGIN_FIELDS = [
-  'country',
-  'region',
-  'farm',
-  'farmer',
-  'elevation',
-  'harvest_time',
-  'variety',
-  'processing',
-  'certification',
-] as const;
-
 /** BeanProto's numbers are unsigned integers, so fractions (a €18.50 price) are rounded. */
 function wholeNumber(value: number | undefined): number | undefined {
   if (value === undefined || !Number.isFinite(value) || value < 0) return undefined;
@@ -97,7 +86,7 @@ function wholeNumber(value: number | undefined): number | undefined {
 
 function encodeOrigin(origin: SharedOrigin): ProtoWriter {
   const w = new ProtoWriter();
-  ORIGIN_FIELDS.forEach((key, i) => {
+  ORIGIN_TEXT.forEach((key, i) => {
     const value = origin[key];
     if (value) w.string(i + 1, value);
   });
@@ -117,7 +106,8 @@ export function encodeBean(bean: SharedBean): Uint8Array {
   const str = (field: number, value: string | undefined) => {
     if (value) w.string(field, value);
   };
-  // BeanProto stores weight and cost as uint64: a double there is skipped by the app.
+  // Whole numbers go as uint64, which every version of the app reads. Doubles are read since 8.8 only;
+  // older versions skip the field, so weight and cost are rounded rather than lost there.
   const num = (field: number, value: number | undefined) => {
     const whole = wholeNumber(value);
     if (whole !== undefined) w.uint(field, whole);
@@ -128,6 +118,11 @@ export function encodeBean(bean: SharedBean): Uint8Array {
   str(4, bean.note);
   str(5, bean.roaster);
   if (bean.roast) w.uint(7, ROAST_NUMBERS[bean.roast]);
+  // Half a roast level can't be rounded without being wrong, so versions before 8.8 leave it blank.
+  if (bean.roast_range) {
+    if (Number.isInteger(bean.roast_range)) w.uint(8, bean.roast_range);
+    else w.double(8, bean.roast_range);
+  }
   if (bean.beanMix) w.uint(9, BLEND_NUMBERS[bean.beanMix]);
   str(10, bean.roast_custom);
   str(11, bean.aromatics);
@@ -139,7 +134,6 @@ export function encodeBean(bean: SharedBean): Uint8Array {
   str(19, bean.ean_article_number);
   for (const origin of bean.bean_information ?? []) w.message(21, encodeOrigin(origin));
   if (bean.bean_roasting_type) w.uint(22, ROASTING_TYPE_NUMBERS[bean.bean_roasting_type]);
-  for (const image of bean.external_images ?? []) str(29, image);
   return w.finish();
 }
 
@@ -182,13 +176,30 @@ export function nameFromUrl(url: URL): string {
   return words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 }
 
+/** Drops the punctuation of the sentence around a URL: "(https://shop.example/x)." is about `…/x`. */
+function trimPunctuation(url: string): string {
+  const PAIRS: Record<string, string> = { ')': '(', ']': '[', '}': '{' };
+  const counts = new Map<string, number>();
+  for (const char of url) counts.set(char, (counts.get(char) ?? 0) + 1);
+  const count = (char: string) => counts.get(char) ?? 0;
+  let end = url.length;
+  for (; end > 0; end--) {
+    const last = url.charAt(end - 1);
+    const open = PAIRS[last];
+    // A bracket opened inside the URL belongs to it.
+    if (open ? count(last) <= count(open) : !/[.,;:!?…’”»]/.test(last)) break;
+    counts.set(last, count(last) - 1);
+  }
+  return url.slice(0, end);
+}
+
 /** Finds the first http(s) URL in what an app shared (Android puts it in `text` more often than `url`). */
 export function findSharedUrl(...fields: (string | null | undefined)[]): URL | undefined {
   for (const field of fields) {
     const match = field?.match(/https?:\/\/[^\s<>"']+/i);
     if (!match) continue;
     try {
-      return new URL(match[0]);
+      return new URL(trimPunctuation(match[0]));
     } catch {
       // Not a URL after all; try the next field.
     }

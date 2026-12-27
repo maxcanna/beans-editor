@@ -8,7 +8,8 @@ import type { SharedBean } from '../beanlink/bean-link';
 
 export const JINA = 'https://r.jina.ai/';
 
-export type ReadErrorKind = 'dead' | 'rate-limited' | 'unreachable';
+/** `dead`: the page is gone. `blocked`: the shop refuses to show it to the reader. */
+export type ReadErrorKind = 'dead' | 'blocked' | 'rate-limited' | 'unreachable';
 
 export class ReadError extends Error {
   constructor(readonly kind: ReadErrorKind) {
@@ -17,8 +18,14 @@ export class ReadError extends Error {
   }
 }
 
-/** Jina answers 200 even when the shop's page is gone, with this warning in the body. */
-const DEAD = /Warning: Target URL returned error 4\d\d/;
+/** Jina answers 200 even when the shop's page fails, with this warning and the shop's status in the body. */
+const PAGE_ERROR = /Warning: Target URL returned error ([45]\d\d)/;
+
+function pageErrorKind(status: string): ReadErrorKind {
+  if (status === '404' || status === '410') return 'dead';
+  if (status === '429') return 'rate-limited';
+  return status.startsWith('4') ? 'blocked' : 'unreachable';
+}
 
 /** `/products/<handle>` with an optional locale or collection prefix: Shopify's product JSON is at `<path>.json`. */
 export function shopifyJsonUrl(url: URL): string | undefined {
@@ -39,23 +46,36 @@ export function parseShopifyJson(text: string): ShopifyProduct | undefined {
   }
 }
 
+/** Jina renders the page before it answers, which can take a while; past this it isn't going to. */
+const TIMEOUT_MS = 30_000;
+/** How long a page that was read waits for the shop's JSON, which only improves on it. */
+const JSON_GRACE_MS = 4000;
+
 async function get(
   target: string,
   headers: Record<string, string>,
   fetchFn: typeof fetch,
   signal?: AbortSignal,
 ): Promise<string> {
-  let response: Response;
+  signal?.throwIfAborted();
+  // By hand: Safari only has `AbortSignal.any` since 17.4.
+  const request = new AbortController();
+  const abort = () => request.abort();
+  const timer = setTimeout(abort, TIMEOUT_MS);
+  signal?.addEventListener('abort', abort);
   try {
-    response = await fetchFn(JINA + target, { headers, signal });
+    const response = await fetchFn(JINA + target, { headers, signal: request.signal });
+    if (response.status === 429) throw new ReadError('rate-limited');
+    if (!response.ok) throw new ReadError('unreachable');
+    return await response.text();
   } catch (error) {
-    if (signal?.aborted) throw error;
+    if (signal?.aborted || error instanceof ReadError) throw error;
     // Jina's 429 may come without CORS headers, so the browser reports it as a network error.
     throw new ReadError('unreachable');
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', abort);
   }
-  if (response.status === 429) throw new ReadError('rate-limited');
-  if (!response.ok) throw new ReadError('unreachable');
-  return response.text();
 }
 
 /** Reads the page at `url` and extracts a bean. Throws `ReadError`, or an `AbortError` when `signal` fires. */
@@ -68,19 +88,20 @@ export async function readBean(
   const shopify = jsonUrl
     ? get(jsonUrl, { 'X-Respond-With': 'text' }, fetchFn, signal).then(parseShopifyJson, () => undefined)
     : Promise.resolve(undefined);
-  const page = get(url.href, { 'X-Retain-Images': 'none' }, fetchFn, signal).then(
-    (markdown) => ({ markdown }),
-    (error: unknown) => ({ error }),
-  );
-  const [product, read] = await Promise.all([shopify, page]);
-  if ('error' in read) {
+  let markdown: string;
+  try {
+    markdown = await get(url.href, { 'X-Retain-Images': 'none' }, fetchFn, signal);
+    const failed = PAGE_ERROR.exec(markdown)?.[1];
+    if (failed) throw new ReadError(pageErrorKind(failed));
+  } catch (error) {
     // The product JSON alone is enough to fill the bean.
+    const product = await shopify;
     if (product) return extractBean(url, { shopify: product });
-    throw read.error;
+    throw error;
   }
-  if (DEAD.test(read.markdown)) {
-    if (product) return extractBean(url, { shopify: product });
-    throw new ReadError('dead');
-  }
-  return extractBean(url, { markdown: read.markdown, shopify: product });
+  const grace = new Promise<undefined>((resolve) => {
+    setTimeout(() => resolve(undefined), JSON_GRACE_MS);
+  });
+  const product = await Promise.race([shopify, grace]);
+  return extractBean(url, { markdown, shopify: product });
 }
