@@ -61,6 +61,20 @@ for (const [what, buffer] of [
   });
 }
 
+test('says when a file can not be read, like a dropped folder', async ({ page }) => {
+  await page.goto('/');
+  // What the browser does for a folder: it is handed over as a file that fails to read.
+  await page.evaluate(() => {
+    File.prototype.arrayBuffer = () => Promise.reject(new DOMException('gone', 'NotFoundError'));
+  });
+  await page.getByTestId('file-input').setInputFiles({
+    name: 'Beanconqueror',
+    mimeType: '',
+    buffer: backupZip(),
+  });
+  await expect(page.getByRole('alert')).toContainText("Couldn't read this file");
+});
+
 test('explains why a broken backup can not be opened', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('file-input').setInputFiles({

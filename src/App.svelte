@@ -35,6 +35,18 @@
   /** Something waiting for the user to confirm it may throw away unsaved work. */
   let pending = $state<{ title: string; body: string; confirm: string; run: () => void } | null>(null);
 
+  /** A file picked or dropped. Reading it can fail: a folder, or a file that moved in the meantime. */
+  async function openLocal(file: File) {
+    let read: IncomingFile;
+    try {
+      read = await readLocalFile(file);
+    } catch {
+      openError = m.error_read();
+      return;
+    }
+    await open(read);
+  }
+
   async function open(file: IncomingFile) {
     openError = null;
     notice = null;
@@ -81,7 +93,7 @@
     if (!hasFiles(event)) return;
     event.preventDefault();
     const file = event.dataTransfer?.files[0];
-    if (file) await open(await readLocalFile(file));
+    if (file) await openLocal(file);
   }
 
   async function downloadInvalidDraft() {
@@ -200,7 +212,7 @@
     {:else}
       <p class="text-lg text-muted">{m.app_tagline()}</p>
 
-      <DropZone onfile={async (file) => open(await readLocalFile(file))} />
+      <DropZone onfile={openLocal} />
 
       <!-- Only on touch devices, where a URL comes from the share sheet or the clipboard. -->
       <button
