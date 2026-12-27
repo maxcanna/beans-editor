@@ -480,6 +480,24 @@ describe('EditorSession', () => {
     expect(session.storageFailed).toBe(true);
   });
 
+  it('shows unreadable work until it is gone from storage', async () => {
+    const { EditorSession } = await import('./session.svelte');
+    const { store, values } = memoryStore();
+    values.set('draft', { version: 99 });
+    let removed = () => {};
+    const session = new EditorSession({
+      ...store,
+      del: (key) => (key === 'unreadable' ? new Promise((resolve) => (removed = resolve)) : store.del(key)),
+    });
+    await session.restore();
+    const discarding = session.discardUnreadable();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(session.unreadable).toHaveLength(1);
+    removed();
+    await discarding;
+    expect(session.unreadable).toHaveLength(0);
+  });
+
   it('starts without a draft when storage can not be read, and says so', async () => {
     const { EditorSession } = await import('./session.svelte');
     const broken: DraftStore = {

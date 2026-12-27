@@ -105,8 +105,9 @@ export class EditorSession {
   }
 
   async discardUnreadable() {
-    this.unreadable = [];
+    // Gone from storage first: a page reloaded in between would bring back what looked discarded.
     await this.#queue(() => clearUnreadable(this.#store));
+    this.unreadable = [];
   }
 
   async close() {
