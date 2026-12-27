@@ -97,6 +97,15 @@ describe('parsePrice', () => {
     expect(parsePrice('Prezzo: 18,00 €')).toBe(18);
   });
 
+  it('reads thousands separators', () => {
+    expect(parsePrice('$1,250.00')).toBe(1250);
+    expect(parsePrice('1.250,00 €')).toBe(1250);
+    expect(parsePrice("CHF 1'250.50")).toBe(1250.5);
+    expect(parsePrice('12.500 €')).toBe(12500);
+    expect(parsePrice('1250 kr')).toBe(1250);
+    expect(parsePrice('€18.5')).toBe(18.5);
+  });
+
   it('skips shipping thresholds', () => {
     expect(parsePrice('Free shipping over €50')).toBeUndefined();
     expect(parsePrice('Spedizione gratuita sopra 40 €')).toBeUndefined();

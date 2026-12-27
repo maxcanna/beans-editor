@@ -378,8 +378,13 @@ export function parseWeight(text: string | undefined): number | undefined {
   return undefined;
 }
 
-const PRICE =
-  /(?:[€$£]|EUR|USD|GBP|CHF|RON|lei|kr)\s?(\d{1,4}(?:[.,]\d{1,2})?)|(\d{1,4}(?:[.,]\d{1,2})?)\s?(?:[€$£]|EUR|USD|GBP|CHF|RON|lei|kr)(?![a-z])/i;
+const CURRENCY = String.raw`(?:[€$£]|EUR|USD|GBP|CHF|RON|lei|kr)`;
+/** "18", "18,50", and with thousands separators "1,250.00", "1.250,00", "1'250". */
+const AMOUNT = String.raw`(\d{1,3}(?:[.,'’]\d{3})+(?:[.,]\d{1,2})?|\d{1,4}(?:[.,]\d{1,2})?)(?!\d)`;
+const PRICE = new RegExp(
+  String.raw`${CURRENCY}\s?${AMOUNT}|(?<!\d|\d[.,'’])${AMOUNT}\s?${CURRENCY}(?![a-z])`,
+  'i',
+);
 /**
  * Lines whose amounts aren't the product's price. Short words match whole words only ("over" must not
  * catch "Discover", "free" must not catch "freeze-dried"); the others are prefixes ("spedizione", "saved").
@@ -395,7 +400,9 @@ export function parsePrice(text: string | undefined): number | undefined {
   if (!text || NOT_A_PRICE.test(text)) return undefined;
   const match = text.match(PRICE);
   if (!match) return undefined;
-  const value = parseFloat((match[1] ?? match[2] ?? '').replace(',', '.'));
+  // One or two digits after the last separator are decimals; every other separator only groups digits.
+  const [, whole = '', decimals = '0'] = /^(.*?)(?:[.,](\d{1,2}))?$/.exec(match[1] ?? match[2] ?? '') ?? [];
+  const value = parseFloat(`${whole.replace(/\D/g, '')}.${decimals}`);
   return Number.isFinite(value) && value > 0 ? value : undefined;
 }
 
