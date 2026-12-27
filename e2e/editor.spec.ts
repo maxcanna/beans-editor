@@ -955,3 +955,13 @@ test('keeps files in the zip it does not know, through a reload and an edit', as
   const files = unzipSync(new Uint8Array(await downloadBytes(page)));
   expect(strFromU8(files['Beanconqueror_Water_1.json']!)).toBe('[{"kept":true}]');
 });
+
+test('warns when a part of the backup is missing, and keeps the rest', async ({ page }) => {
+  const brew = JSON.stringify([{ config: { uuid: 'brew-late', unix_timestamp: 1_700_000_000 } }]);
+  await openBackup(page, undefined, { 'Beanconqueror_Brews_2.json': brew });
+  const alert = page.getByTestId('missing-files');
+  await expect(alert).toContainText('Beanconqueror_Brews_1.json');
+  await expect(page.getByRole('tab', { name: 'Brews 2' })).toBeVisible();
+  await alert.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(alert).toBeHidden();
+});

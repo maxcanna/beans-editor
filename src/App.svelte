@@ -32,6 +32,8 @@
 
   let openError = $state<string | null>(null);
   let notice = $state<'restored' | null>(null);
+  /** Files the open backup should have but doesn't. */
+  let missingFiles = $state.raw<string[]>([]);
   /** Something waiting for the user to confirm it may throw away unsaved work. */
   let pending = $state<{ title: string; body: string; confirm: string; run: () => void } | null>(null);
 
@@ -53,8 +55,11 @@
     let backup: Awaited<ReturnType<typeof loadBackup>> | undefined;
     try {
       backup = await loadBackup();
-      const { data, otherFiles } = backup.readBackup(file.bytes);
-      const replace = () => session.open(file.name, data, otherFiles);
+      const { data, otherFiles, missing } = backup.readBackup(file.bytes);
+      const replace = () => {
+        session.open(file.name, data, otherFiles);
+        missingFiles = missing;
+      };
       if (session.data && (session.dirty || hasOpenEdits()))
         pending = {
           title: m.replace_title(),
@@ -77,6 +82,7 @@
   function closeBackup() {
     const close = () => {
       notice = null;
+      missingFiles = [];
       void session.close();
     };
     if (session.dirty)
@@ -184,6 +190,14 @@
       <div role="status" class="{banner} border-border bg-surface">
         <p class="flex-1">{m.draft_restored()}</p>
         <button type="button" class={bannerButton} onclick={() => (notice = null)}>{m.dismiss()}</button>
+      </div>
+    {/if}
+
+    {#if missingFiles.length > 0}
+      <div role="alert" class="{banner} border-danger/40 bg-danger/5" data-testid="missing-files">
+        <TriangleAlert class="size-5 shrink-0 text-danger" aria-hidden="true" />
+        <p class="min-w-48 flex-1">{m.backup_missing_files({ files: missingFiles.join(', ') })}</p>
+        <button type="button" class={bannerButton} onclick={() => (missingFiles = [])}>{m.dismiss()}</button>
       </div>
     {/if}
 

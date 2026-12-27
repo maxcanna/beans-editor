@@ -52,10 +52,10 @@ function parseJson(bytes: Uint8Array, file: string): unknown {
   }
 }
 
-/** A file this app writes itself. One left over after a gap in the numbers would end up inside a longer list, so it goes. */
+/** A file this app reads and writes itself. */
 const isOwnFile = (name: string) =>
   name === MAIN_FILE ||
-  CHUNKING.some(({ fileName }) => new RegExp(`^Beanconqueror_${fileName}_\\d+\\.json$`).test(name));
+  CHUNKING.some(({ fileName }) => new RegExp(`^Beanconqueror_${fileName}_[1-9]\\d*\\.json$`).test(name));
 
 /** Files in the zip that this app doesn't know, kept so they are in the next download too. */
 function otherFiles(files: Record<string, Uint8Array>): OtherFiles {
@@ -64,7 +64,23 @@ function otherFiles(files: Record<string, Uint8Array>): OtherFiles {
   );
 }
 
-export function readBackup(bytes: Uint8Array): { data: BackupData; otherFiles: OtherFiles } {
+/** The numbers of a collection's chunk files in the zip, in order. */
+function chunkNumbers(files: Record<string, Uint8Array>, fileName: string): number[] {
+  const pattern = new RegExp(`^Beanconqueror_${fileName}_([1-9]\\d*)\\.json$`);
+  return Object.keys(files)
+    .flatMap((name) => pattern.exec(name)?.[1] ?? [])
+    .map(Number)
+    .sort((a, b) => a - b);
+}
+
+export interface ReadBackup {
+  data: BackupData;
+  otherFiles: OtherFiles;
+  /** Files that should be in the zip, going by the numbers of the others, but aren't: their records are lost. */
+  missing: string[];
+}
+
+export function readBackup(bytes: Uint8Array): ReadBackup {
   let files: Record<string, Uint8Array>;
   try {
     files = unzipSync(bytes);
@@ -79,12 +95,17 @@ export function readBackup(bytes: Uint8Array): { data: BackupData; otherFiles: O
     throw new BackupError('bad-file', MAIN_FILE);
   }
   const backup = data as BackupData;
+  const missing: string[] = [];
 
   for (const { key, fileName } of CHUNKING) {
-    for (let i = 1; ; i++) {
+    let expected = 1;
+    for (const i of chunkNumbers(files, fileName)) {
+      // The app itself stops at a gap; what comes after it is still worth keeping.
+      if (i > expected) missing.push(chunkFileName(fileName, expected));
+      expected = i + 1;
       const name = chunkFileName(fileName, i);
       const chunk = files[name];
-      if (!chunk) break;
+      if (!chunk) continue;
       const items = parseJson(chunk, name);
       if (!Array.isArray(items)) throw new BackupError('bad-file', name);
       const target = backup[key];
@@ -102,7 +123,7 @@ export function readBackup(bytes: Uint8Array): { data: BackupData; otherFiles: O
       throw new BackupError('bad-record', path ? `${key}.${path}` : key);
     }
   }
-  return { data: backup, otherFiles: otherFiles(files) };
+  return { data: backup, otherFiles: otherFiles(files), missing };
 }
 
 /** Writes a zip the app's Settings › Import restores, chunked exactly like the app does. */

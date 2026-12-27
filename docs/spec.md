@@ -25,6 +25,7 @@ A backend-free Progressive Web App (PWA) that edits Beanconqueror backups and ad
 Rules:
 
 - **The zip round-trips losslessly.** Fields and top-level keys the app doesn't understand (e.g. `SETTINGS`, `VERSION`, future fields) are kept untouched and written back as they were, and so are files in the zip it doesn't know.
+- **A gap in the numbered files** doesn't drop the records after it; the editor says which file is missing.
 - **Brews are re-chunked at 500 on write.** The file names and layout match what the app produces.
 - **Enums** (roasting type, roast degree, blend) use the app's codes; unknown values are kept, never silently dropped.
 
