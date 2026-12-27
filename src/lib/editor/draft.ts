@@ -60,6 +60,29 @@ export async function loadDraft(store: DraftStore): Promise<LoadedDraft> {
   return result.success ? { status: 'ok', draft: result.output as Draft } : { status: 'invalid', raw };
 }
 
+/**
+ * Work that failed the check is moved to its own key, so the next backup opened doesn't overwrite it: it stays
+ * until the user discards it. A list, in case it happens again before then.
+ */
+const UNREADABLE_KEY = 'unreadable';
+
+export async function loadUnreadable(store: DraftStore): Promise<unknown[]> {
+  const kept = await store.get(UNREADABLE_KEY);
+  return Array.isArray(kept) ? kept : [];
+}
+
+/** Sets the stored draft aside as unreadable and returns everything set aside so far. */
+export async function setAsideDraft(store: DraftStore, raw: unknown): Promise<unknown[]> {
+  const all = [...(await loadUnreadable(store)), raw];
+  await store.set(UNREADABLE_KEY, all);
+  await store.del(KEY);
+  return all;
+}
+
+export async function clearUnreadable(store: DraftStore): Promise<void> {
+  await store.del(UNREADABLE_KEY);
+}
+
 export async function saveDraft(store: DraftStore, draft: Omit<Draft, 'version'>): Promise<void> {
   await store.set(KEY, { version: DRAFT_VERSION, ...draft });
 }

@@ -1,5 +1,15 @@
 import type { BackupData } from '../formats/backup/schema';
-import { clearDraft, idbDraftStore, loadDraft, saveDraft, type DraftStore, type LoadedDraft } from './draft';
+import {
+  clearDraft,
+  clearUnreadable,
+  idbDraftStore,
+  loadDraft,
+  loadUnreadable,
+  saveDraft,
+  setAsideDraft,
+  type DraftStore,
+  type LoadedDraft,
+} from './draft';
 
 /**
  * The backup being edited. Every change replaces `data` with a new object
@@ -17,6 +27,9 @@ export class EditorSession {
   /** The last write to IndexedDB failed (storage full or blocked), so a reload would lose work. */
   storageFailed = $state(false);
 
+  /** Stored work that failed the check, kept apart from the open backup until the user discards it. */
+  unreadable = $state.raw<unknown[]>([]);
+
   #store: DraftStore;
   /** Writes run one after another so an older snapshot never lands last. */
   #writing: Promise<void> = Promise.resolve();
@@ -33,6 +46,10 @@ export class EditorSession {
     let loaded: LoadedDraft;
     try {
       loaded = await loadDraft(this.#store);
+      this.unreadable =
+        loaded.status === 'invalid'
+          ? await setAsideDraft(this.#store, loaded.raw)
+          : await loadUnreadable(this.#store);
     } catch (error) {
       this.storageFailed = true;
       console.error('Could not read the stored draft', error);
@@ -65,6 +82,11 @@ export class EditorSession {
   markSaved() {
     this.dirty = false;
     void this.flush();
+  }
+
+  async discardUnreadable() {
+    this.unreadable = [];
+    await this.#queue(() => clearUnreadable(this.#store));
   }
 
   async close() {

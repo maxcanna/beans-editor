@@ -510,8 +510,8 @@ test('asks before a shared backup replaces unsaved changes', async ({ page }) =>
   await expect(page.getByTestId('save-state')).toBeHidden();
 });
 
-test('offers to download stored work that no longer passes the check', async ({ page }) => {
-  await waitForServiceWorker(page);
+/** Puts a draft in storage that fails the app's check. */
+async function storeBrokenDraft(page: Page) {
   await page.evaluate(
     () =>
       new Promise<void>((resolve, reject) => {
@@ -525,6 +525,11 @@ test('offers to download stored work that no longer passes the check', async ({ 
         };
       }),
   );
+}
+
+test('offers to download stored work that no longer passes the check', async ({ page }) => {
+  await waitForServiceWorker(page);
+  await storeBrokenDraft(page);
   await page.reload();
   const banner = page.getByTestId('invalid-draft');
   await expect(banner).toBeVisible();
@@ -537,6 +542,23 @@ test('offers to download stored work that no longer passes the check', async ({ 
   await expect(banner).toBeHidden();
   await page.reload();
   await expect(page.getByTestId('invalid-draft')).toBeHidden();
+});
+
+test('starting fresh leaves the backup opened in the meantime alone', async ({ page }) => {
+  await waitForServiceWorker(page);
+  await storeBrokenDraft(page);
+  await page.reload();
+  const banner = page.getByTestId('invalid-draft');
+  await expect(banner).toBeVisible();
+  await openBackup(page);
+  await renameUnusedLot(page, 'Renamed Lot');
+
+  // Opening a backup doesn't overwrite what couldn't be read: it's still offered after a reload.
+  await page.reload();
+  await expect(banner).toBeVisible();
+  await banner.getByRole('button', { name: 'Start fresh' }).click();
+  await expect(banner).toBeHidden();
+  await expect(page.getByRole('button', { name: /Renamed Lot/ })).toBeVisible();
 });
 
 test('edits a brew and deletes another', async ({ page }) => {

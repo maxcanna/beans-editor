@@ -32,6 +32,17 @@ const backup = (): BackupData => ({
   SETTINGS: [{ bean_rating: 5 }],
 });
 
+/** A draft store in memory, starting with the given keys. */
+function memoryStore(initial: Record<string, unknown> = {}) {
+  const values = new Map(Object.entries(initial));
+  const store: DraftStore = {
+    get: async (key) => structuredClone(values.get(key)),
+    set: async (key, value) => void values.set(key, structuredClone(value)),
+    del: async (key) => void values.delete(key),
+  };
+  return { store, values };
+}
+
 describe('records', () => {
   it('counts the brews that use a record, barista brews included', () => {
     const data = backup();
@@ -413,5 +424,25 @@ describe('EditorSession', () => {
     expect(await session.restore()).toEqual({ status: 'none' });
     expect(session.storageFailed).toBe(true);
     expect(session.data).toBeNull();
+  });
+
+  it('sets work that fails the check aside, apart from the backup opened next', async () => {
+    const { EditorSession } = await import('./session.svelte');
+    const broken = { version: 1, data: { BEANS: 'broken' } };
+    const { store, values } = memoryStore({ draft: broken });
+    const session = new EditorSession(store);
+    expect((await session.restore()).status).toBe('invalid');
+    session.open('b.zip', backup());
+    await session.flush();
+    expect(session.unreadable).toEqual([broken]);
+
+    // Still there on the next visit, next to the backup that's open.
+    const next = new EditorSession(store);
+    expect((await next.restore()).status).toBe('ok');
+    expect(next.unreadable).toEqual([broken]);
+    await next.discardUnreadable();
+    expect(next.unreadable).toEqual([]);
+    expect(next.data).not.toBeNull();
+    expect([...values.keys()]).toEqual(['draft']);
   });
 });

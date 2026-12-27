@@ -24,7 +24,6 @@
 
   let openError = $state<string | null>(null);
   let notice = $state<'restored' | null>(null);
-  let invalidDraft = $state<{ raw: unknown } | null>(null);
   /** Something waiting for the user to confirm it may throw away unsaved work. */
   let pending = $state<{ title: string; body: string; confirm: string; run: () => void } | null>(null);
 
@@ -75,15 +74,12 @@
   }
 
   async function downloadInvalidDraft() {
-    if (!invalidDraft) return;
+    const unreadable = session.unreadable;
     const { download } = await loadOutput();
-    const json = new TextEncoder().encode(JSON.stringify(invalidDraft.raw));
+    const json = new TextEncoder().encode(
+      JSON.stringify(unreadable.length === 1 ? unreadable[0] : unreadable),
+    );
     void download(json, 'beans-editor-unsaved-work.json', 'application/json');
-  }
-
-  async function discardInvalidDraft() {
-    await session.close();
-    invalidDraft = null;
   }
 
   onMount(() => {
@@ -91,7 +87,6 @@
       // Never throws: with storage blocked it comes back empty, so a shared file or link is still handled.
       const restored = await session.restore();
       if (restored.status === 'ok') notice = 'restored';
-      if (restored.status === 'invalid') invalidDraft = { raw: restored.raw };
       const incoming = await consumeShare(window.location, window.history);
       if (incoming.type === 'file') await open(incoming.file);
       if (incoming.type === 'link') sharedLink = incoming.url;
@@ -136,14 +131,14 @@
   </header>
 
   <main class="flex flex-1 flex-col gap-6">
-    {#if invalidDraft}
+    {#if session.unreadable.length > 0}
       <div role="alert" class="{banner} border-danger/40 bg-danger/5" data-testid="invalid-draft">
         <TriangleAlert class="size-5 shrink-0 text-danger" aria-hidden="true" />
         <p class="min-w-48 flex-1">{m.draft_invalid()}</p>
         <button type="button" class={bannerButton} onclick={downloadInvalidDraft}>
           {m.draft_invalid_download()}
         </button>
-        <button type="button" class={bannerButton} onclick={discardInvalidDraft}>
+        <button type="button" class={bannerButton} onclick={() => session.discardUnreadable()}>
           {m.draft_invalid_discard()}
         </button>
       </div>
