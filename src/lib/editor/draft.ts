@@ -1,6 +1,6 @@
 import { createStore, del, get, promisifyRequest, set } from 'idb-keyval';
 import * as v from 'valibot';
-import { COLLECTIONS, RecordSchema, type BackupData } from '../formats/backup/schema';
+import { COLLECTIONS, RecordSchema, type BackupData, type OtherFiles } from '../formats/backup/schema';
 
 /**
  * The open backup, kept in IndexedDB so a reload or a closed tab doesn't lose
@@ -17,6 +17,8 @@ const DraftSchema = v.object({
   /** Edited since the file was opened or last downloaded. */
   dirty: v.boolean(),
   data: v.looseObject(Object.fromEntries(COLLECTIONS.map((key) => [key, v.optional(v.array(RecordSchema))]))),
+  /** Missing in drafts stored before it was kept. */
+  otherFiles: v.optional(v.record(v.string(), v.instance(Uint8Array)), {}),
 });
 
 export interface Draft {
@@ -25,6 +27,7 @@ export interface Draft {
   savedAt: number;
   dirty: boolean;
   data: BackupData;
+  otherFiles: OtherFiles;
 }
 
 export type LoadedDraft =

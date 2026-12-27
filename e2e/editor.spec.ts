@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { strFromU8, unzipSync } from 'fflate';
 import {
   backupData,
   backupZip,
@@ -8,16 +9,16 @@ import {
   waitForServiceWorker,
 } from './helpers';
 
-async function openBackup(page: Page, data?: object) {
+async function openBackup(page: Page, data?: object, otherFiles?: Record<string, string>) {
   await page.getByTestId('file-input').setInputFiles({
     name: 'my-backup.zip',
     mimeType: 'application/zip',
-    buffer: backupZip(data),
+    buffer: backupZip(data, otherFiles),
   });
   await expect(page.getByTestId('backup-editor')).toBeVisible();
 }
 
-async function downloadBackup(page: Page) {
+async function downloadBytes(page: Page) {
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Download backup' }).click(),
@@ -25,8 +26,10 @@ async function downloadBackup(page: Page) {
   expect(download.suggestedFilename()).toBe('my-backup.zip');
   const path = await download.path();
   const { readFileSync } = await import('node:fs');
-  return readBackupJson(readFileSync(path));
+  return readFileSync(path);
 }
+
+const downloadBackup = async (page: Page) => readBackupJson(await downloadBytes(page));
 
 async function renameUnusedLot(page: Page, name: string) {
   await page.getByRole('button', { name: /Unused Lot/ }).click();
@@ -939,4 +942,13 @@ test('a dismissed save picker keeps the unsaved flag', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Close backup' })).toBeVisible();
   await page.getByRole('button', { name: 'Close backup' }).click();
   await expect(page.getByTestId('backup-editor')).toHaveCount(0);
+});
+
+test('keeps files in the zip it does not know, through a reload and an edit', async ({ page }) => {
+  await openBackup(page, undefined, { 'Beanconqueror_Water_1.json': '[{"kept":true}]' });
+  await renameUnusedLot(page, 'Renamed');
+  await page.reload();
+  await expect(page.getByRole('button', { name: /Renamed/ })).toBeVisible();
+  const files = unzipSync(new Uint8Array(await downloadBytes(page)));
+  expect(strFromU8(files['Beanconqueror_Water_1.json']!)).toBe('[{"kept":true}]');
 });

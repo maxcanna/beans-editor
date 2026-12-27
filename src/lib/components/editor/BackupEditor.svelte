@@ -109,7 +109,7 @@
     { key: 'PREPARATION', label: () => m.tab_methods() },
   ] as const;
 
-  const bytes = () => writeBackup(data);
+  const bytes = () => writeBackup(data, session.otherFiles);
 
   async function downloadBackup() {
     // A dismissed save picker must not clear the unsaved flag.

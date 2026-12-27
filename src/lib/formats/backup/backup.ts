@@ -1,6 +1,13 @@
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
 import * as v from 'valibot';
-import { COLLECTIONS, RecordSchema, type BackupData, type BackupRecord, type CollectionKey } from './schema';
+import {
+  COLLECTIONS,
+  RecordSchema,
+  type BackupData,
+  type BackupRecord,
+  type CollectionKey,
+  type OtherFiles,
+} from './schema';
 
 /**
  * Beanconqueror's backup zip, mirroring the app's own writer and reader
@@ -45,7 +52,19 @@ function parseJson(bytes: Uint8Array, file: string): unknown {
   }
 }
 
-export function readBackup(bytes: Uint8Array): BackupData {
+/** A file this app writes itself. One left over after a gap in the numbers would end up inside a longer list, so it goes. */
+const isOwnFile = (name: string) =>
+  name === MAIN_FILE ||
+  CHUNKING.some(({ fileName }) => new RegExp(`^Beanconqueror_${fileName}_\\d+\\.json$`).test(name));
+
+/** Files in the zip that this app doesn't know, kept so they are in the next download too. */
+function otherFiles(files: Record<string, Uint8Array>): OtherFiles {
+  return Object.fromEntries(
+    Object.entries(files).filter(([name]) => !isOwnFile(name) && !name.endsWith('/')),
+  );
+}
+
+export function readBackup(bytes: Uint8Array): { data: BackupData; otherFiles: OtherFiles } {
   let files: Record<string, Uint8Array>;
   try {
     files = unzipSync(bytes);
@@ -83,13 +102,13 @@ export function readBackup(bytes: Uint8Array): BackupData {
       throw new BackupError('bad-record', path ? `${key}.${path}` : key);
     }
   }
-  return backup;
+  return { data: backup, otherFiles: otherFiles(files) };
 }
 
 /** Writes a zip the app's Settings › Import restores, chunked exactly like the app does. */
-export function writeBackup(data: BackupData): Uint8Array {
+export function writeBackup(data: BackupData, otherFiles: OtherFiles = {}): Uint8Array {
   const main: Record<string, unknown> = { ...data };
-  const files: Zippable = {};
+  const files: Zippable = { ...otherFiles };
   const chunks: [string, unknown[]][] = [];
 
   for (const { key, fileName, size } of CHUNKING) {

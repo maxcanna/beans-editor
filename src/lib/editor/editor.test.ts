@@ -356,13 +356,24 @@ describe('draft', () => {
   it('saves, loads and clears the open backup', async () => {
     const { store } = memoryStore();
     expect(await loadDraft(store)).toEqual({ status: 'none' });
-    await saveDraft(store, { fileName: 'b.zip', savedAt: 1, dirty: true, data: backup() });
-    expect(await loadDraft(store)).toEqual({
-      status: 'ok',
-      draft: { version: DRAFT_VERSION, fileName: 'b.zip', savedAt: 1, dirty: true, data: backup() },
-    });
+    const draft = {
+      fileName: 'b.zip',
+      savedAt: 1,
+      dirty: true,
+      data: backup(),
+      otherFiles: { 'photo.jpg': new Uint8Array([1, 2]) },
+    };
+    await saveDraft(store, draft);
+    expect(await loadDraft(store)).toEqual({ status: 'ok', draft: { version: DRAFT_VERSION, ...draft } });
     await clearDraft(store);
     expect(await loadDraft(store)).toEqual({ status: 'none' });
+  });
+
+  it('loads a draft stored before other files were kept', async () => {
+    const { store, values } = memoryStore();
+    const old = { version: DRAFT_VERSION, fileName: 'b.zip', savedAt: 1, dirty: true, data: backup() };
+    values.set('draft', old);
+    expect(await loadDraft(store)).toEqual({ status: 'ok', draft: { ...old, otherFiles: {} } });
   });
 
   it('hands back invalid drafts instead of dropping them', async () => {

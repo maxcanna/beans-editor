@@ -26,3 +26,6 @@ export type BackupRecord = v.InferOutput<typeof RecordSchema>;
 
 /** Everything in the backup, keyed like the app's storage. Unknown keys are kept verbatim. */
 export type BackupData = Record<string, unknown> & Partial<Record<CollectionKey, BackupRecord[]>>;
+
+/** Files in the zip besides the backup's own, by name. */
+export type OtherFiles = Record<string, Uint8Array>;

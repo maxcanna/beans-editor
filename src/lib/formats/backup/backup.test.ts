@@ -48,7 +48,28 @@ describe('readBackup', () => {
       BARISTAMODE_BREWS: many(251),
       SETTINGS: [{ language: 'en' }],
     };
-    expect(readBackup(writeBackup(data))).toEqual(data);
+    expect(readBackup(writeBackup(data))).toEqual({ data, otherFiles: {} });
+  });
+
+  it('keeps files it does not know, but no leftovers of its own', () => {
+    const main = strToU8(JSON.stringify({ BREWS: [record(0)] }));
+    const future = strToU8('[1]');
+    const { data, otherFiles } = readBackup(
+      zipSync({
+        'Beanconqueror.json': main,
+        'Beanconqueror_Water_1.json': future,
+        'photos/': new Uint8Array(),
+        'photos/bag.jpg': future,
+        'Beanconqueror_Brews_7.json': strToU8('[]'),
+      }),
+    );
+    const written = unzipSync(writeBackup(data, otherFiles));
+    expect(Object.keys(written).sort()).toEqual([
+      'Beanconqueror.json',
+      'Beanconqueror_Water_1.json',
+      'photos/bag.jpg',
+    ]);
+    expect(written['photos/bag.jpg']).toEqual(future);
   });
 
   it('merges chunks in index order and stops at the first gap', () => {
@@ -57,7 +78,7 @@ describe('readBackup', () => {
       'Beanconqueror_Brews_1.json': strToU8(JSON.stringify([record(1)])),
       'Beanconqueror_Brews_3.json': strToU8(JSON.stringify([record(3)])),
     });
-    expect(readBackup(bytes).BREWS?.map((b) => b.config.uuid)).toEqual(['uuid-0', 'uuid-1']);
+    expect(readBackup(bytes).data.BREWS?.map((b) => b.config.uuid)).toEqual(['uuid-0', 'uuid-1']);
   });
 
   it.each([

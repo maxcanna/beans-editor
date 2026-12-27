@@ -41,8 +41,8 @@
     let backup: Awaited<ReturnType<typeof loadBackup>> | undefined;
     try {
       backup = await loadBackup();
-      const data = backup.readBackup(file.bytes);
-      const replace = () => session.open(file.name, data);
+      const { data, otherFiles } = backup.readBackup(file.bytes);
+      const replace = () => session.open(file.name, data, otherFiles);
       if (session.data && (session.dirty || hasOpenEdits()))
         pending = {
           title: m.replace_title(),

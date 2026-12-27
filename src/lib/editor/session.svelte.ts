@@ -1,4 +1,4 @@
-import type { BackupData } from '../formats/backup/schema';
+import type { BackupData, OtherFiles } from '../formats/backup/schema';
 import {
   clearDraft,
   clearUnreadable,
@@ -27,6 +27,8 @@ import {
 export class EditorSession {
   data = $state.raw<BackupData | null>(null);
   fileName = $state('');
+  /** Files in the backup that the editor doesn't know; they go into the download as they came. */
+  otherFiles = $state.raw<OtherFiles>({});
   /** Changes with every backup opened, so the editor starts over instead of keeping the last one's dialogs and filters. */
   openId = $state(0);
   /** Edited since the file was opened or last saved. */
@@ -71,8 +73,8 @@ export class EditorSession {
     return loaded;
   }
 
-  open(fileName: string, data: BackupData) {
-    this.#show({ fileName, data, dirty: false });
+  open(fileName: string, data: BackupData, otherFiles: OtherFiles = {}) {
+    this.#show({ fileName, data, otherFiles, dirty: false });
     this.#unstored = true;
     // Work in another tab that was never downloaded is worth more than a file that can be opened again.
     void this.#save((stored) => !stored.dirty);
@@ -100,6 +102,7 @@ export class EditorSession {
 
   async close() {
     this.data = null;
+    this.otherFiles = {};
     this.fileName = '';
     this.dirty = false;
     this.conflict = false;
@@ -152,8 +155,9 @@ export class EditorSession {
     return loaded;
   }
 
-  #show({ fileName, data, dirty }: Pick<Draft, 'fileName' | 'data' | 'dirty'>) {
+  #show({ fileName, data, otherFiles, dirty }: Omit<Draft, 'version' | 'savedAt'>) {
     this.data = data;
+    this.otherFiles = otherFiles;
     this.fileName = fileName;
     this.dirty = dirty;
     this.openId += 1;
@@ -169,11 +173,11 @@ export class EditorSession {
   /** `mayReplace` decides about a draft another tab stored. */
   #save(mayReplace: (stored: Stamp) => boolean): Promise<void> {
     return this.#queue(async () => {
-      const { data, dirty, fileName } = this;
+      const { data, otherFiles, dirty, fileName } = this;
       if (!data || !this.#unstored) return;
       const stamp = await saveDraft(
         this.#store,
-        { fileName, savedAt: Date.now(), dirty, data },
+        { fileName, savedAt: Date.now(), dirty, data, otherFiles },
         (stored) => this.#isOurs(stored) || (stored !== undefined && mayReplace(stored)),
       );
       this.conflict = stamp === undefined;
