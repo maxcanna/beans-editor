@@ -1,4 +1,4 @@
-import { createStore, del, get, set } from 'idb-keyval';
+import { createStore, del, get, promisifyRequest, set } from 'idb-keyval';
 import * as v from 'valibot';
 import { COLLECTIONS, RecordSchema, type BackupData } from '../formats/backup/schema';
 
@@ -35,9 +35,29 @@ export interface DraftStore {
   get(key: string): Promise<unknown>;
   set(key: string, value: unknown): Promise<void>;
   del(key: string): Promise<void>;
+  /**
+   * Writes the draft with its stamp, or deletes both, in one transaction, and only if `allow` agrees with the stamp
+   * found there. Resolves to whether it did.
+   */
+  replaceDraft(allow: (stored: Stamp | undefined) => boolean, next: StampedDraft | null): Promise<boolean>;
+}
+
+/**
+ * Says which write a stored draft came from. Every tab, and the installed app, share one draft; the stamp is how a
+ * tab knows that another one has written since. Its own key, so checking it doesn't read the whole backup.
+ */
+export interface Stamp {
+  id: string;
+  dirty: boolean;
+}
+
+export interface StampedDraft {
+  draft: Draft;
+  stamp: Stamp;
 }
 
 const KEY = 'draft';
+export const STAMP_KEY = 'draft-stamp';
 
 export function idbDraftStore(): DraftStore {
   const store = createStore('beans-editor', 'drafts');
@@ -45,6 +65,20 @@ export function idbDraftStore(): DraftStore {
     get: (key) => get(key, store),
     set: (key, value) => set(key, value, store),
     del: (key) => del(key, store),
+    replaceDraft: (allow, next) =>
+      store('readwrite', async (objects) => {
+        const stored = await promisifyRequest<Stamp | undefined>(objects.get(STAMP_KEY));
+        const allowed = allow(stored);
+        if (allowed && next) {
+          objects.put(next.draft, KEY);
+          objects.put(next.stamp, STAMP_KEY);
+        } else if (allowed) {
+          objects.delete(KEY);
+          objects.delete(STAMP_KEY);
+        }
+        await promisifyRequest(objects.transaction);
+        return allowed;
+      }),
   };
 }
 
@@ -83,10 +117,24 @@ export async function clearUnreadable(store: DraftStore): Promise<void> {
   await store.del(UNREADABLE_KEY);
 }
 
-export async function saveDraft(store: DraftStore, draft: Omit<Draft, 'version'>): Promise<void> {
-  await store.set(KEY, { version: DRAFT_VERSION, ...draft });
+export async function loadStamp(store: DraftStore): Promise<Stamp | undefined> {
+  return (await store.get(STAMP_KEY)) as Stamp | undefined;
 }
 
-export async function clearDraft(store: DraftStore): Promise<void> {
-  await store.del(KEY);
+/** Stores the draft if `allow` agrees with the stamp of the one it replaces. Resolves to its new stamp, or undefined. */
+export async function saveDraft(
+  store: DraftStore,
+  draft: Omit<Draft, 'version'>,
+  allow: (stored: Stamp | undefined) => boolean = () => true,
+): Promise<string | undefined> {
+  const id = crypto.randomUUID();
+  const next = { draft: { version: DRAFT_VERSION, ...draft }, stamp: { id, dirty: draft.dirty } } as const;
+  return (await store.replaceDraft(allow, next)) ? id : undefined;
+}
+
+export async function clearDraft(
+  store: DraftStore,
+  allow: (stored: Stamp | undefined) => boolean = () => true,
+): Promise<void> {
+  await store.replaceDraft(allow, null);
 }

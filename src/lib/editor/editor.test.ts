@@ -13,7 +13,15 @@ import {
   newBean,
   validateBean,
 } from './beans';
-import { clearDraft, DRAFT_VERSION, loadDraft, saveDraft, type DraftStore } from './draft';
+import {
+  clearDraft,
+  DRAFT_VERSION,
+  loadDraft,
+  saveDraft,
+  STAMP_KEY,
+  type DraftStore,
+  type Stamp,
+} from './draft';
 import { addRecord, brewsUsing, deleteRecord, findRecord, replaceRecord, setArchived } from './records';
 
 const config = (uuid: string) => ({ uuid, unix_timestamp: 1_700_000_000 });
@@ -39,6 +47,17 @@ function memoryStore(initial: Record<string, unknown> = {}) {
     get: async (key) => structuredClone(values.get(key)),
     set: async (key, value) => void values.set(key, structuredClone(value)),
     del: async (key) => void values.delete(key),
+    replaceDraft: async (allow, next) => {
+      if (!allow(values.get(STAMP_KEY) as Stamp | undefined)) return false;
+      if (next) {
+        values.set('draft', structuredClone(next.draft));
+        values.set(STAMP_KEY, next.stamp);
+      } else {
+        values.delete('draft');
+        values.delete(STAMP_KEY);
+      }
+      return true;
+    },
   };
   return { store, values };
 }
@@ -275,18 +294,8 @@ describe('beans', () => {
 });
 
 describe('draft', () => {
-  const memory = (): DraftStore & { map: Map<string, unknown> } => {
-    const map = new Map<string, unknown>();
-    return {
-      map,
-      get: async (k) => structuredClone(map.get(k)),
-      set: async (k, value) => void map.set(k, structuredClone(value)),
-      del: async (k) => void map.delete(k),
-    };
-  };
-
   it('saves, loads and clears the open backup', async () => {
-    const store = memory();
+    const { store } = memoryStore();
     expect(await loadDraft(store)).toEqual({ status: 'none' });
     await saveDraft(store, { fileName: 'b.zip', savedAt: 1, dirty: true, data: backup() });
     expect(await loadDraft(store)).toEqual({
@@ -298,7 +307,7 @@ describe('draft', () => {
   });
 
   it('hands back invalid drafts instead of dropping them', async () => {
-    const store = memory();
+    const { store, values } = memoryStore();
     const broken = {
       version: DRAFT_VERSION,
       fileName: 'b.zip',
@@ -306,9 +315,9 @@ describe('draft', () => {
       dirty: true,
       data: { BEANS: [{}] },
     };
-    store.map.set('draft', broken);
+    values.set('draft', broken);
     expect(await loadDraft(store)).toEqual({ status: 'invalid', raw: broken });
-    store.map.set('draft', { version: 99 });
+    values.set('draft', { version: 99 });
     expect((await loadDraft(store)).status).toBe('invalid');
   });
 });
@@ -391,18 +400,21 @@ describe('EditorSession', () => {
     let fail = false;
     const store: DraftStore = {
       get: async () => undefined,
-      set: async (_k, value) => {
-        if (fail) throw new Error('quota');
-        written.push(structuredClone(value));
-      },
+      set: async () => undefined,
       del: async () => undefined,
+      replaceDraft: async (_allow, next) => {
+        if (fail) throw new Error('quota');
+        written.push(structuredClone(next?.draft));
+        return true;
+      },
     };
     const session = new EditorSession(store);
     session.open('b.zip', backup());
     session.update((d) => setArchived(d, 'BEANS', 'b2', true));
     await session.flush();
-    expect(written).toHaveLength(3);
-    expect(written[1]).toMatchObject({ dirty: true, data: { BEANS: [{}, { finished: true }] } });
+    // Both changes were made before the first write ran, and the flush had nothing left to store.
+    expect(written).toHaveLength(1);
+    expect(written[0]).toMatchObject({ dirty: true, data: { BEANS: [{}, { finished: true }] } });
     expect(session.storageFailed).toBe(false);
 
     fail = true;
@@ -419,6 +431,7 @@ describe('EditorSession', () => {
       },
       set: async () => undefined,
       del: async () => undefined,
+      replaceDraft: async () => true,
     };
     const session = new EditorSession(broken);
     expect(await session.restore()).toEqual({ status: 'none' });
@@ -443,6 +456,87 @@ describe('EditorSession', () => {
     await next.discardUnreadable();
     expect(next.unreadable).toEqual([]);
     expect(next.data).not.toBeNull();
-    expect([...values.keys()]).toEqual(['draft']);
+    expect([...values.keys()]).toEqual(['draft', STAMP_KEY]);
+  });
+
+  describe('with another tab on the same draft', () => {
+    /** Two sessions on one store: `stale` restored the draft before `editing` changed it. */
+    async function twoTabs() {
+      const { EditorSession } = await import('./session.svelte');
+      const { store, values } = memoryStore();
+      const stale = new EditorSession(store);
+      stale.open('b.zip', backup());
+      await stale.flush();
+      const editing = new EditorSession(store);
+      await editing.restore();
+      editing.update((d) => deleteRecordOrFail(d, 'b2'));
+      await editing.flush();
+      const storedBeans = () => (values.get('draft') as { data: BackupData } | undefined)?.data.BEANS?.length;
+      expect(storedBeans()).toBe(1);
+      return { stale, editing, storedBeans };
+    }
+    const deleteRecordOrFail = (data: BackupData, uuid: string) => {
+      const result = deleteRecord(data, 'BEANS', uuid);
+      if (!result.ok) throw new Error('in use');
+      return result.data;
+    };
+
+    it('does not write a tab that changed nothing over the other one', async () => {
+      const { stale, storedBeans } = await twoTabs();
+      await stale.flush();
+      expect(storedBeans()).toBe(1);
+      expect(stale.conflict).toBe(false);
+    });
+
+    it('raises a conflict instead of overwriting, and keeps whichever version is chosen', async () => {
+      const { stale, editing, storedBeans } = await twoTabs();
+      stale.update((d) => addRecord(d, 'BEANS', bean('b3')));
+      await stale.flush();
+      expect(stale.conflict).toBe(true);
+      expect(storedBeans()).toBe(1);
+
+      await stale.keepOpen();
+      expect(stale.conflict).toBe(false);
+      expect(storedBeans()).toBe(3);
+
+      await editing.checkStored();
+      expect(editing.conflict).toBe(true);
+      await editing.useStored();
+      expect(editing.conflict).toBe(false);
+      expect(editing.data?.BEANS).toHaveLength(3);
+      expect(editing.dirty).toBe(true);
+    });
+
+    it('leaves the other tab’s draft alone when closing', async () => {
+      const { stale, editing, storedBeans } = await twoTabs();
+      await stale.close();
+      expect(storedBeans()).toBe(1);
+      await editing.close();
+      expect(storedBeans()).toBeUndefined();
+    });
+
+    it('does not open a file over work the other tab never downloaded', async () => {
+      const { stale, editing, storedBeans } = await twoTabs();
+      stale.open('c.zip', { BEANS: [] });
+      await stale.flush();
+      expect(stale.conflict).toBe(true);
+      expect(storedBeans()).toBe(1);
+
+      editing.markSaved();
+      await editing.flush();
+      stale.open('c.zip', { BEANS: [] });
+      await stale.flush();
+      expect(stale.conflict).toBe(false);
+      expect(storedBeans()).toBe(0);
+    });
+
+    it('stores a backup that is still open again after the other tab cleared the draft', async () => {
+      const { stale, editing, storedBeans } = await twoTabs();
+      await editing.close();
+      expect(storedBeans()).toBeUndefined();
+      await stale.checkStored();
+      expect(stale.conflict).toBe(false);
+      expect(storedBeans()).toBe(2);
+    });
   });
 });

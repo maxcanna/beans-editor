@@ -93,14 +93,14 @@
       if (incoming.type === 'empty') openError = m.share_empty();
     })();
 
-    // Write pending edits right away when the page is hidden or closed.
-    const flush = () => {
-      if (document.visibilityState === 'hidden') void session.flush();
-    };
-    document.addEventListener('visibilitychange', flush);
+    // Write what isn't stored yet when the page is hidden or closed, and on the way back see whether another tab has.
+    const flush = () => void session.flush();
+    const onVisibilityChange = () =>
+      void (document.visibilityState === 'hidden' ? session.flush() : session.checkStored());
+    document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('pagehide', flush);
     return () => {
-      document.removeEventListener('visibilitychange', flush);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('pagehide', flush);
     };
   });
@@ -140,6 +140,19 @@
         </button>
         <button type="button" class={bannerButton} onclick={() => session.discardUnreadable()}>
           {m.draft_invalid_discard()}
+        </button>
+      </div>
+    {/if}
+
+    {#if session.conflict}
+      <div role="alert" class="{banner} border-danger/40 bg-danger/5" data-testid="draft-conflict">
+        <TriangleAlert class="size-5 shrink-0 text-danger" aria-hidden="true" />
+        <p class="min-w-48 flex-1">{m.draft_conflict()}</p>
+        <button type="button" class={bannerButton} onclick={() => session.useStored()}>
+          {m.draft_conflict_load()}
+        </button>
+        <button type="button" class={bannerButton} onclick={() => session.keepOpen()}>
+          {m.draft_conflict_keep()}
         </button>
       </div>
     {/if}

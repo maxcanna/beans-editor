@@ -561,6 +561,52 @@ test('starting fresh leaves the backup opened in the meantime alone', async ({ p
   await expect(page.getByRole('button', { name: /Renamed Lot/ })).toBeVisible();
 });
 
+/** Headless tabs never go to the background, so this fires what the browser would. */
+async function setVisibility(page: Page, state: 'hidden' | 'visible') {
+  await page.evaluate((value) => {
+    Object.defineProperty(document, 'visibilityState', { value, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, state);
+}
+
+test('an old tab does not bring back its version of a backup edited in another tab', async ({
+  page,
+  context,
+}) => {
+  await openBackup(page);
+  await expect.poll(async () => (await storedDraft(page))?.data.BEANS.length).toBe(2);
+  const other = await context.newPage();
+  await other.goto('/');
+  await renameUnusedLot(other, 'Renamed Lot');
+
+  await setVisibility(page, 'hidden');
+  await setVisibility(page, 'visible');
+  const conflict = page.getByTestId('draft-conflict');
+  await expect(conflict).toBeVisible();
+  expect((await storedDraft(page))?.data.BEANS.map((bean) => bean.name)).toContain('Renamed Lot');
+
+  await conflict.getByRole('button', { name: 'Load the newer version' }).click();
+  await expect(conflict).toBeHidden();
+  await expect(page.getByRole('button', { name: /Renamed Lot/ })).toBeVisible();
+  await expect(page.getByTestId('save-state')).toHaveText('Unsaved changes');
+});
+
+test('keeps the version open here when the user picks it over the other tab’s', async ({ page, context }) => {
+  await openBackup(page);
+  await expect.poll(async () => (await storedDraft(page))?.data.BEANS.length).toBe(2);
+  const other = await context.newPage();
+  await other.goto('/');
+  await renameUnusedLot(other, 'From the other tab');
+
+  await page.getByRole('button', { name: /Unused Lot/ }).click();
+  await page.getByTestId('bean-dialog').getByLabel('Name').fill('From here');
+  await page.getByTestId('bean-dialog').getByRole('button', { name: 'Save' }).click();
+  await page.getByTestId('draft-conflict').getByRole('button', { name: 'Keep this one' }).click();
+  await expect
+    .poll(async () => (await storedDraft(page))?.data.BEANS.map((bean) => bean.name))
+    .toContain('From here');
+});
+
 test('edits a brew and deletes another', async ({ page }) => {
   const data = backupData();
   data.BREWS.push({
