@@ -194,6 +194,23 @@ describe('beans', () => {
     });
   });
 
+  it('keeps extra keys with their own origin when another is removed', () => {
+    const stored = bean('b', {
+      bean_information: [
+        { country: 'Kenya', extra: 'kenya' },
+        { country: 'Peru', extra: 'peru' },
+      ],
+    });
+    const form = beanForm(stored);
+    form.bean_information = [form.bean_information[1]!, { ...emptyOrigin(), country: 'Brazil' }];
+    const origins = applyBeanForm(stored, form)['bean_information'] as Record<string, unknown>[];
+    expect(origins.map((o) => [o['country'], o['extra']])).toEqual([
+      ['Peru', 'peru'],
+      ['Brazil', undefined],
+    ]);
+    expect(origins[0]).not.toHaveProperty('stored');
+  });
+
   it('creates beans like the app does', () => {
     const created = newBean(1_700_000_000_500);
     expect(created.config.unix_timestamp).toBe(1_700_000_000);

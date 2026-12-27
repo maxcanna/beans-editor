@@ -22,6 +22,8 @@ export interface BeanOrigin {
   percentage: number | null;
   purchasing_price: number | null;
   fob_price: number | null;
+  /** Which of the bean's stored origins this one is, so its extra keys stay with it; unset on a new one. */
+  stored?: number;
 }
 
 export interface BeanForm {
@@ -146,7 +148,8 @@ export function beanForm(bean: BackupRecord): BeanForm {
     note: text(b['note']),
     rating: num(b['rating']),
     finished: b['finished'] === true,
-    bean_information: origins.map((o) => ({
+    bean_information: origins.map((o, stored) => ({
+      stored,
       ...Object.fromEntries(ORIGIN_TEXT.map((k) => [k, text(o[k])])),
       percentage: num(o['percentage']),
       purchasing_price: num(o['purchasing_price']),
@@ -178,8 +181,8 @@ export function applyBeanForm(bean: BackupRecord, form: BeanForm): BackupRecord 
     const old = Array.isArray(b['bean_information'])
       ? (b['bean_information'] as Record<string, unknown>[])
       : [];
-    out['bean_information'] = form.bean_information.map((origin, i) => ({
-      ...old[i],
+    out['bean_information'] = form.bean_information.map(({ stored, ...origin }) => ({
+      ...(stored === undefined ? {} : old[stored]),
       ...origin,
       // The app stores 0 for empty numbers (IBeanInformation).
       percentage: origin.percentage ?? 0,
