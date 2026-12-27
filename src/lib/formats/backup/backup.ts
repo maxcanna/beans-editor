@@ -19,14 +19,19 @@ export const CHUNKING = [
 
 export { COLLECTIONS, type BackupData, type BackupRecord, type CollectionKey };
 
+/**
+ * What is wrong with a file. `not-backup`: it isn't a Beanconqueror backup at all; the others are backups that are
+ * damaged at `where`, a file in the zip or a field in one (`BEANS.0.config.uuid`).
+ */
+export type BackupProblem = 'not-backup' | 'bad-file' | 'missing-list' | 'bad-record';
+
 export class BackupError extends Error {
   override name = 'BackupError';
-  /** True when the file isn't a Beanconqueror backup at all, rather than a damaged one. */
   constructor(
-    message: string,
-    readonly notBackup = false,
+    readonly problem: BackupProblem,
+    readonly where: string,
   ) {
-    super(message);
+    super(`${problem}: ${where}`);
   }
 }
 
@@ -36,7 +41,7 @@ function parseJson(bytes: Uint8Array, file: string): unknown {
   try {
     return JSON.parse(strFromU8(bytes));
   } catch {
-    throw new BackupError(`${file} is not valid JSON`);
+    throw new BackupError('bad-file', file);
   }
 }
 
@@ -45,14 +50,14 @@ export function readBackup(bytes: Uint8Array): BackupData {
   try {
     files = unzipSync(bytes);
   } catch {
-    throw new BackupError('Not a zip file', true);
+    throw new BackupError('not-backup', 'zip');
   }
   const main = files[MAIN_FILE];
-  if (!main) throw new BackupError(`The zip has no ${MAIN_FILE}`, true);
+  if (!main) throw new BackupError('not-backup', MAIN_FILE);
 
   const data = parseJson(main, MAIN_FILE);
   if (typeof data !== 'object' || data === null || Array.isArray(data)) {
-    throw new BackupError(`${MAIN_FILE} is not an object`);
+    throw new BackupError('bad-file', MAIN_FILE);
   }
   const backup = data as BackupData;
 
@@ -62,9 +67,9 @@ export function readBackup(bytes: Uint8Array): BackupData {
       const chunk = files[name];
       if (!chunk) break;
       const items = parseJson(chunk, name);
-      if (!Array.isArray(items)) throw new BackupError(`${name} is not a list`);
+      if (!Array.isArray(items)) throw new BackupError('bad-file', name);
       const target = backup[key];
-      if (!Array.isArray(target)) throw new BackupError(`${name} exists but ${key} is missing`);
+      if (!Array.isArray(target)) throw new BackupError('missing-list', key);
       target.push(...(items as BackupRecord[]));
     }
   }
@@ -74,9 +79,8 @@ export function readBackup(bytes: Uint8Array): BackupData {
     if (value === undefined) continue;
     const result = v.safeParse(v.array(RecordSchema), value);
     if (!result.success) {
-      const issue = result.issues[0];
-      const where = v.getDotPath(issue) ?? '';
-      throw new BackupError(`${key}${where ? `.${where}` : ''}: ${issue.message}`);
+      const path = v.getDotPath(result.issues[0]);
+      throw new BackupError('bad-record', path ? `${key}.${path}` : key);
     }
   }
   return backup;

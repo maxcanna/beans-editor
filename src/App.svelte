@@ -8,6 +8,7 @@
   import UpdateBanner from './lib/components/UpdateBanner.svelte';
   import { hasOpenEdits } from './lib/editor/open-forms.svelte';
   import { EditorSession } from './lib/editor/session.svelte';
+  import type { BackupProblem } from './lib/formats/backup/backup';
   import { consumeShare, readLocalFile, type IncomingFile } from './lib/files/incoming';
 
   // Heavy code (zip parsing, the editor) is split into lazy chunks; the
@@ -21,6 +22,13 @@
   let sharedLink = $state<URL | null>(null);
 
   const session = new EditorSession();
+
+  const BACKUP_PROBLEMS: Record<BackupProblem, (at: { where: string }) => string> = {
+    'not-backup': () => m.not_a_backup(),
+    'bad-file': ({ where }) => m.backup_error_file({ where }),
+    'missing-list': ({ where }) => m.backup_error_missing({ where }),
+    'bad-record': ({ where }) => m.backup_error_record({ where }),
+  };
 
   let openError = $state<string | null>(null);
   let notice = $state<'restored' | null>(null);
@@ -45,9 +53,11 @@
       else replace();
     } catch (error) {
       if (!backup) openError = m.error_load();
-      else if (error instanceof backup.BackupError && error.notBackup) openError = m.not_a_backup();
-      else
-        openError = m.editor_error_open({ reason: error instanceof Error ? error.message : String(error) });
+      else if (error instanceof backup.BackupError) openError = BACKUP_PROBLEMS[error.problem](error);
+      else {
+        openError = m.backup_error_unknown();
+        console.error('Could not open the backup', error);
+      }
     }
   }
 

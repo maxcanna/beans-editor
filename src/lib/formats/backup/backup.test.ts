@@ -1,6 +1,6 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { BackupError, readBackup, writeBackup, type BackupRecord } from './backup';
+import { readBackup, writeBackup, type BackupRecord } from './backup';
 
 const record = (i: number, extra: Record<string, unknown> = {}): BackupRecord => ({
   name: `r${i}`,
@@ -61,16 +61,17 @@ describe('readBackup', () => {
   });
 
   it.each([
-    ['not a zip', strToU8('hello'), /Not a zip/],
-    ['no main file', zipSync({ 'x.json': strToU8('{}') }), /no Beanconqueror.json/],
-    ['broken JSON', zipSync({ 'Beanconqueror.json': strToU8('{') }), /not valid JSON/],
-    ['main is a list', zipSync({ 'Beanconqueror.json': strToU8('[]') }), /not an object/],
+    ['not a zip', strToU8('hello'), 'not-backup', 'zip'],
+    ['no main file', zipSync({ 'x.json': strToU8('{}') }), 'not-backup', 'Beanconqueror.json'],
+    ['broken JSON', zipSync({ 'Beanconqueror.json': strToU8('{') }), 'bad-file', 'Beanconqueror.json'],
+    ['main is a list', zipSync({ 'Beanconqueror.json': strToU8('[]') }), 'bad-file', 'Beanconqueror.json'],
     [
       'record without uuid',
       zipSync({
         'Beanconqueror.json': strToU8(JSON.stringify({ BEANS: [{ config: { unix_timestamp: 1 } }] })),
       }),
-      /BEANS\.0\.config\.uuid/,
+      'bad-record',
+      'BEANS.0.config.uuid',
     ],
     [
       'orphan chunk',
@@ -78,24 +79,10 @@ describe('readBackup', () => {
         'Beanconqueror.json': strToU8('{}'),
         'Beanconqueror_Beans_1.json': strToU8('[]'),
       }),
-      /BEANS is missing/,
+      'missing-list',
+      'BEANS',
     ],
-  ])('rejects %s', (_, bytes, message) => {
-    expect(() => readBackup(bytes)).toThrow(BackupError);
-    expect(() => readBackup(bytes)).toThrow(message);
-  });
-
-  it('tells files that are not backups apart from damaged backups', () => {
-    const notBackup = (bytes: Uint8Array) => {
-      try {
-        readBackup(bytes);
-      } catch (error) {
-        return error instanceof BackupError && error.notBackup;
-      }
-      return undefined;
-    };
-    expect(notBackup(strToU8('hello'))).toBe(true);
-    expect(notBackup(zipSync({ 'x.json': strToU8('{}') }))).toBe(true);
-    expect(notBackup(zipSync({ 'Beanconqueror.json': strToU8('{') }))).toBe(false);
+  ])('rejects %s', (_, bytes, problem, where) => {
+    expect(() => readBackup(bytes)).toThrow(expect.objectContaining({ name: 'BackupError', problem, where }));
   });
 });
