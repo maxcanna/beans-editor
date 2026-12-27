@@ -10,6 +10,8 @@ import { clearDraft, idbDraftStore, loadDraft, saveDraft, type DraftStore, type 
 export class EditorSession {
   data = $state.raw<BackupData | null>(null);
   fileName = $state('');
+  /** Changes with every backup opened, so the editor starts over instead of keeping the last one's dialogs and filters. */
+  openId = $state(0);
   /** Edited since the file was opened or last saved. */
   dirty = $state(false);
   /** The last write to IndexedDB failed (storage full or blocked), so a reload would lose work. */
@@ -47,6 +49,7 @@ export class EditorSession {
   open(fileName: string, data: BackupData) {
     this.data = data;
     this.fileName = fileName;
+    this.openId += 1;
     this.dirty = false;
     void this.flush();
   }

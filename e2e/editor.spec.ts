@@ -773,6 +773,54 @@ test('opens a backup dropped anywhere on the page instead of leaving the app', a
   await expect(page).toHaveURL(/\/$/);
 });
 
+/** Drops a backup on the page, outside any drop zone. */
+async function dropBackup(page: Page, data: object) {
+  await page.evaluate(
+    (bytes) => {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([new Uint8Array(bytes)], 'dropped.zip', { type: 'application/zip' }));
+      document.body.dispatchEvent(
+        new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }),
+      );
+    },
+    [...backupZip(data)],
+  );
+}
+
+test('asks before a dropped backup replaces what is typed in an open dialog', async ({ page }) => {
+  await openBackup(page);
+  await page.getByRole('button', { name: /Unused Lot/ }).click();
+  const dialog = page.getByTestId('bean-dialog');
+  await dialog.getByLabel('Name').fill('Typed');
+  const newer = backupData();
+  newer.BEANS[1]!['note'] = 'Newer note';
+
+  await dropBackup(page, newer);
+  const prompt = page.getByRole('alertdialog');
+  await expect(prompt).toContainText('Replace the open backup?');
+  await prompt.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(dialog.getByLabel('Name')).toHaveValue('Typed');
+
+  await dropBackup(page, newer);
+  await prompt.getByRole('button', { name: 'Replace' }).click();
+  // The dialog belonged to the old backup: saving it now would put the old record over the new one.
+  await expect(dialog).toBeHidden();
+  await page.getByRole('button', { name: /Unused Lot/ }).click();
+  await expect(dialog.getByLabel('Notes', { exact: true })).toHaveValue('Newer note');
+});
+
+test('starts with no filters when another backup replaces the open one', async ({ page }) => {
+  await openBackup(page);
+  await page.getByRole('searchbox', { name: 'Search beans' }).fill('unused');
+  await expect(page.getByTestId('beans-count')).toHaveText('Showing 1 of 2');
+  await dropBackup(page, {
+    ...backupData(),
+    BEANS: [{ name: 'Dropped Bean', config: { uuid: 'd1', unix_timestamp: 1 } }],
+  });
+  await expect(page.getByTestId('beans-count')).toHaveText('Showing 1 of 1');
+  await expect(page.getByRole('searchbox', { name: 'Search beans' })).toHaveValue('');
+});
+
 test('keeps the add buttons beside the file bar, and search at the same height, in every section', async ({
   page,
 }) => {

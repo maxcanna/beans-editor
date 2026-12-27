@@ -5,6 +5,7 @@
   import { m } from '$paraglide/messages';
   import DropZone from './lib/components/DropZone.svelte';
   import UpdateBanner from './lib/components/UpdateBanner.svelte';
+  import { hasOpenEdits } from './lib/editor/open-forms.svelte';
   import { EditorSession } from './lib/editor/session.svelte';
   import { consumeShare, readLocalFile, type IncomingFile } from './lib/files/incoming';
 
@@ -35,7 +36,7 @@
       backup = await loadBackup();
       const data = backup.readBackup(file.bytes);
       const replace = () => session.open(file.name, data);
-      if (session.data && session.dirty)
+      if (session.data && (session.dirty || hasOpenEdits()))
         pending = {
           title: m.replace_title(),
           body: m.replace_body({ file: file.name }),
@@ -169,7 +170,9 @@
           aria-label={m.loading()}
         ></div>
       {:then { default: BackupEditor }}
-        <BackupEditor {session} onclose={closeBackup} />
+        {#key session.openId}
+          <BackupEditor {session} onclose={closeBackup} />
+        {/key}
       {:catch}
         <p role="alert" class="rounded-2xl border border-danger/40 bg-danger/5 p-5 text-danger">
           {m.error_read()}
@@ -233,9 +236,10 @@
 
 <AlertDialog.Root open={pending !== null} onOpenChange={(open) => !open && (pending = null)}>
   <AlertDialog.Portal>
-    <AlertDialog.Overlay class="fixed inset-0 z-40 bg-black/40" />
+    <!-- Above the record dialogs: a file can be dropped while one is open. -->
+    <AlertDialog.Overlay class="fixed inset-0 z-[60] bg-black/40" />
     <AlertDialog.Content
-      class="fixed top-1/2 left-1/2 z-50 w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 space-y-4 rounded-2xl border border-border bg-surface p-6 shadow-xl"
+      class="fixed top-1/2 left-1/2 z-[70] w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 space-y-4 rounded-2xl border border-border bg-surface p-6 shadow-xl"
     >
       <AlertDialog.Title class="text-lg font-semibold">{pending?.title ?? ''}</AlertDialog.Title>
       <AlertDialog.Description class="text-sm text-muted">

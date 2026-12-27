@@ -13,6 +13,7 @@
     sharedFromBeanForm,
     validateBean,
   } from '../editor/beans';
+  import { trackEdits } from '../editor/open-forms.svelte';
   import { ReadError, readBean } from '../extract/read';
   import BeanFields from './editor/BeanFields.svelte';
   import ConfirmDiscard from './editor/ConfirmDiscard.svelte';
@@ -49,6 +50,7 @@
   let baseline = '';
   let confirmingDiscard = $state(false);
   const dirty = $derived(step === 'review' && JSON.stringify(form) !== baseline);
+  trackEdits(() => dirty);
 
   /** Escape or a tap outside would drop edits made on the review form: ask first. */
   function guardClose(event: Event) {
