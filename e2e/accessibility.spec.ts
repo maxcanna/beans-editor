@@ -38,9 +38,22 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expectAccessible(page);
     await page.getByRole('button', { name: 'Discard changes' }).click();
 
-    for (const tab of [/^Brews/, /^Grinders/, /^Methods/]) {
+    for (const { tab, record, dialog: opened } of [
+      { tab: /^Brews/, record: /Finca Example/, dialog: 'brew-dialog' },
+      { tab: /^Grinders/, record: /Grinder/, dialog: 'gear-dialog' },
+      { tab: /^Methods/, record: /V60/, dialog: 'gear-dialog' },
+    ]) {
       await page.getByRole('tab', { name: tab }).click();
+      const list = page.getByRole('tabpanel');
       await expectAccessible(page);
+      // Brews show as a table on wide screens, where the button is the date in the row.
+      const row = list.getByRole('row').filter({ hasText: record });
+      const card = list.getByRole('button', { name: record });
+      await row.getByRole('button').or(card).first().click();
+      await expect(page.getByTestId(opened)).toBeVisible();
+      await expectAccessible(page);
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId(opened)).toBeHidden();
     }
 
     await page.getByRole('button', { name: 'Add bean from URL' }).click();
