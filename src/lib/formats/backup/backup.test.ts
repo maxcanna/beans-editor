@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { readBackup, writeBackup, type BackupRecord } from './backup';
@@ -82,6 +83,17 @@ describe('readBackup', () => {
     const { data, missing } = readBackup(bytes);
     expect(data.BREWS?.map((b) => b.config.uuid)).toEqual(['uuid-0', 'uuid-1', 'uuid-9', 'uuid-10']);
     expect(missing).toEqual(['Beanconqueror_Brews_2.json']);
+  });
+
+  it('refuses a zip that would unpack into more than fits in memory', () => {
+    // Deflate packs about a thousand to one at most: enough bytes for the size claimed below to be possible.
+    const bytes = zipSync({ 'Beanconqueror.json': new Uint8Array(randomBytes(700_000)) });
+    // The unpacked size in the zip's directory, 24 bytes into the entry ("PK", 1, 2).
+    const entry = bytes.findLastIndex(
+      (byte, i) => byte === 0x50 && bytes[i + 1] === 0x4b && bytes[i + 2] === 1 && bytes[i + 3] === 2,
+    );
+    new DataView(bytes.buffer, bytes.byteOffset).setUint32(entry + 24, 600 * 1024 * 1024, true);
+    expect(() => readBackup(bytes)).toThrow(expect.objectContaining({ problem: 'too-large' }));
   });
 
   it.each([

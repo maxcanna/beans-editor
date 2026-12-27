@@ -28,6 +28,7 @@
   "backup_error_missing": "Couldn't open this backup: its main file has no {where}.",
   "backup_error_record": "Couldn't open this backup: a record in it isn't valid ({where}).",
   "backup_missing_files": "This backup isn't complete: {files} should be in the zip but isn't there, so some records may be missing. Export it again from Beanconqueror if you can.",
+  "backup_error_too_large": "Couldn't open this backup: it's too large to open in the browser.",
   "backup_error_unknown": "Couldn't open this backup.",
   "beans_title": "Beans",
   "beans_search": "Search beans",

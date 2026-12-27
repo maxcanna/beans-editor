@@ -25,6 +25,7 @@
 
   const BACKUP_PROBLEMS: Record<BackupProblem, (at: { where: string }) => string> = {
     'not-backup': () => m.not_a_backup(),
+    'too-large': () => m.backup_error_too_large(),
     'bad-file': ({ where }) => m.backup_error_file({ where }),
     'missing-list': ({ where }) => m.backup_error_missing({ where }),
     'bad-record': ({ where }) => m.backup_error_record({ where }),

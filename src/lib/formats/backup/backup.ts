@@ -27,10 +27,10 @@ export const CHUNKING = [
 export { COLLECTIONS, type BackupData, type BackupRecord, type CollectionKey };
 
 /**
- * What is wrong with a file. `not-backup`: it isn't a Beanconqueror backup at all; the others are backups that are
+ * What is wrong with a file. `not-backup`: it isn't a Beanconqueror backup at all. `too-large`: it's too big to open. The others are backups that are
  * damaged at `where`, a file in the zip or a field in one (`BEANS.0.config.uuid`).
  */
-export type BackupProblem = 'not-backup' | 'bad-file' | 'missing-list' | 'bad-record';
+export type BackupProblem = 'not-backup' | 'too-large' | 'bad-file' | 'missing-list' | 'bad-record';
 
 export class BackupError extends Error {
   override name = 'BackupError';
@@ -41,6 +41,12 @@ export class BackupError extends Error {
     super(`${problem}: ${where}`);
   }
 }
+
+/**
+ * The most a zip may hold once unpacked. Ten thousand brews are a few MB; without a limit, a few KB made to unpack
+ * into gigabytes would use up the tab's memory.
+ */
+const MAX_UNZIPPED = 500 * 1024 * 1024;
 
 const chunkFileName = (fileName: string, index: number) => `Beanconqueror_${fileName}_${index}.json`;
 
@@ -83,8 +89,16 @@ export interface ReadBackup {
 export function readBackup(bytes: Uint8Array): ReadBackup {
   let files: Record<string, Uint8Array>;
   try {
-    files = unzipSync(bytes);
-  } catch {
+    let total = 0;
+    files = unzipSync(bytes, {
+      filter: ({ name, originalSize }) => {
+        total += originalSize;
+        if (total > MAX_UNZIPPED) throw new BackupError('too-large', name);
+        return true;
+      },
+    });
+  } catch (error) {
+    if (error instanceof BackupError) throw error;
     throw new BackupError('not-backup', 'zip');
   }
   const main = files[MAIN_FILE];
