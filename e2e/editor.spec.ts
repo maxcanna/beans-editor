@@ -95,6 +95,19 @@ test('edits a bean and downloads a backup that keeps everything else', async ({ 
   });
 });
 
+test('warns about contradicting dates without blocking the save', async ({ page }) => {
+  await openBackup(page);
+  await page.getByRole('button', { name: /Unused Lot/ }).click();
+  const dialog = page.getByTestId('bean-dialog');
+  const unfreeze = dialog.getByLabel('Unfreeze date');
+  await unfreeze.fill('2026-09-01');
+  await expect(unfreeze).toHaveAccessibleDescription('There is no freeze date');
+  await dialog.getByLabel('Freeze date', { exact: true }).fill('2026-09-02');
+  await expect(unfreeze).toHaveAccessibleDescription('Earlier than the freeze date');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toBeHidden();
+});
+
 test('adds a bean with the fields the app expects', async ({ page }) => {
   await openBackup(page);
   await page.getByRole('button', { name: 'Add bean', exact: true }).click();

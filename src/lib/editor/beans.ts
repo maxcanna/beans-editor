@@ -280,6 +280,24 @@ export function validateBean(form: BeanForm, maxRating = 5): BeanErrors {
   return errors;
 }
 
+export type BeanWarnings = Partial<
+  Record<'bestDate' | 'frozenDate' | 'unfrozenDate', 'before_roast' | 'before_freeze' | 'not_frozen'>
+>;
+
+/**
+ * Dates that contradict each other. They don't stop a bean from saving, since a backup may already
+ * hold them. Buying before the roast date is fine: that's a pre-order.
+ */
+export function dateWarnings(form: BeanForm): BeanWarnings {
+  const { roastingDate, bestDate, frozenDate, unfrozenDate } = form;
+  const warnings: BeanWarnings = {};
+  if (bestDate && bestDate < roastingDate) warnings.bestDate = 'before_roast';
+  if (frozenDate && frozenDate < roastingDate) warnings.frozenDate = 'before_roast';
+  if (unfrozenDate && !frozenDate) warnings.unfrozenDate = 'not_frozen';
+  else if (unfrozenDate && unfrozenDate < frozenDate) warnings.unfrozenDate = 'before_freeze';
+  return warnings;
+}
+
 export interface BeanFilter {
   query: string;
   showArchived: boolean;

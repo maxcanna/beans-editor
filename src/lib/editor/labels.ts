@@ -54,3 +54,9 @@ export const ERROR_LABELS = {
   origin_percentage: m.error_origin_percentage,
   origin_price: m.error_origin_price,
 } as const;
+
+export const WARNING_LABELS = {
+  before_roast: m.warning_before_roast,
+  before_freeze: m.warning_before_freeze,
+  not_frozen: m.warning_not_frozen,
+} as const;

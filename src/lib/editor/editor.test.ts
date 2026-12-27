@@ -11,6 +11,7 @@ import {
   isoFromLocalNoon,
   localDay,
   newBean,
+  dateWarnings,
   validateBean,
   type BeanForm,
   type BeanOrigin,
@@ -341,6 +342,27 @@ describe('beans', () => {
     ] as const) {
       expect(validateBean({ ...form, roast_range: level }).roast_range).toBe(error);
     }
+  });
+
+  it('warns about dates that contradict each other', () => {
+    const warnings = (dates: Partial<BeanForm>) => dateWarnings({ ...beanForm(newBean()), ...dates });
+    const [day1, day2, day3] = ['2026-09-01', '2026-09-02', '2026-09-03'] as const;
+    expect(warnings({ roastingDate: day2, bestDate: day1, frozenDate: day1 })).toEqual({
+      bestDate: 'before_roast',
+      frozenDate: 'before_roast',
+    });
+    expect(warnings({ frozenDate: day2, unfrozenDate: day1 })).toEqual({ unfrozenDate: 'before_freeze' });
+    expect(warnings({ unfrozenDate: day1 })).toEqual({ unfrozenDate: 'not_frozen' });
+    expect(warnings({ roastingDate: day1, frozenDate: day2, unfrozenDate: day3, bestDate: day3 })).toEqual(
+      {},
+    );
+    // The same day is fine, and so are a pre-order and dates with nothing to compare with.
+    expect(warnings({ roastingDate: day1, frozenDate: day1, unfrozenDate: day1, bestDate: day1 })).toEqual(
+      {},
+    );
+    expect(warnings({ roastingDate: day2, buyDate: day1 })).toEqual({});
+    expect(warnings({ bestDate: day1, frozenDate: day1 })).toEqual({});
+    expect(warnings({})).toEqual({});
   });
 
   it('checks the numbers of each origin, and amounts a link could not carry', () => {

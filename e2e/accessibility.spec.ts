@@ -29,6 +29,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     const dialog = page.getByTestId('bean-dialog');
     await dialog.getByLabel('Name').fill('');
     await dialog.getByRole('button', { name: 'Add origin' }).click();
+    await dialog.getByLabel('Unfreeze date').fill('2026-09-01');
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(dialog.getByText('Required')).toBeVisible();
     await expectAccessible(page);
