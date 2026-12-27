@@ -147,6 +147,14 @@ describe('bean links', () => {
     expect(findSharedUrl('no link here', undefined)).toBeUndefined();
   });
 
+  it('is not slowed down by a long run of punctuation', () => {
+    const start = performance.now();
+    expect(findSharedUrl(`https://shop.example/guji${')'.repeat(100_000)}`)?.href).toBe(
+      'https://shop.example/guji',
+    );
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+
   it.each([
     ['Look (https://shop.example/guji)', 'https://shop.example/guji'],
     ['Try https://shop.example/guji.', 'https://shop.example/guji'],

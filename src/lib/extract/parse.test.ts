@@ -297,6 +297,13 @@ Roasted on 15 September 2026, shipped the next day.
     expect(type({ options: both, variants: [{ title: 'Filter, whole beans' }] })).toBe('FILTER');
   });
 
+  it.each(['<', '![', '[', '&', '| '])('is not slowed down by a page full of "%s"', (text) => {
+    const page = text.repeat(200_000 / text.length);
+    const start = performance.now();
+    extractBean(new URL('https://a.example/p/x'), { markdown: page, shopify: { body_html: page } });
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
+
   it('falls back to the URL for the name and the host for the roaster', () => {
     const url = new URL('https://www.roaster.example/coffee/ethiopia-guji-natural');
     expect(extractBean(url, { markdown: 'Markdown Content:\nNothing useful here.' })).toEqual({

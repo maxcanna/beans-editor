@@ -259,12 +259,15 @@ function labelKey(text: string): string {
     .trim();
 }
 
-/** Strips Markdown emphasis, images and links (keeping link text) from a line. */
+/**
+ * Strips Markdown emphasis, images and links (keeping link text) from a line. The patterns stop at the next opening
+ * bracket: a page full of unclosed ones would otherwise be read to its end once for each, and freeze the tab.
+ */
 function plain(line: string): string {
   return line
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/<[^>]+>/g, ' ')
+    .replace(/!\[[^[\]]*\]\([^()]*\)/g, '')
+    .replace(/\[([^[\]]*)\]\([^()]*\)/g, '$1')
+    .replace(/<[^<>]+>/g, ' ')
     .replace(/[*_`]+/g, '')
     .replace(/^\s*(?:#{1,6}|[-+•·>]|\d+\.)\s+/, '')
     .replace(/&nbsp;/g, ' ')
@@ -414,9 +417,9 @@ function htmlToText(html: string): string {
   return html
     .replace(/<\s*(br|\/p|\/li|\/tr|\/h\d|\/div)\s*\/?>/gi, '\n')
     .replace(/<\s*\/t[dh]\s*>/gi, ' | ')
-    .replace(/<\s*t[dh][^>]*>/gi, '')
-    .replace(/<\s*tr[^>]*>/gi, '| ')
-    .replace(/<[^>]+>/g, '')
+    .replace(/<\s*t[dh][^<>]*>/gi, '')
+    .replace(/<\s*tr[^<>]*>/gi, '| ')
+    .replace(/<[^<>]+>/g, '')
     .replace(/&nbsp;/g, ' ')
     .replace(/&amp;/g, '&')
     .replace(/&#39;|&rsquo;/g, "'");
@@ -486,7 +489,7 @@ function fromShopify(product: ShopifyProduct, url: URL): { bean: Partial<SharedB
   bean.bean_roasting_type =
     parseRoastingType(roast.variant) ?? parseRoastingType(roast.all) ?? parseRoastingType(tags);
   if (variant?.barcode && /^\d{8,14}$/.test(variant.barcode)) bean.ean_article_number = variant.barcode;
-  return { bean, prose: htmlToText(product.body_html ?? '') };
+  return { bean, prose: htmlToText((product.body_html ?? '').slice(0, MAX_TEXT)) };
 }
 
 function fromText(text: string): { bean: Partial<SharedBean>; origin: SharedOrigin } {
@@ -540,7 +543,7 @@ export function extractBean(url: URL, page: { markdown?: string; shopify?: Shopi
   if (page.shopify) {
     const shop = fromShopify(page.shopify, url);
     fill(bean, shop.bean);
-    const prose = fromText(shop.prose.slice(0, MAX_TEXT));
+    const prose = fromText(shop.prose);
     fill(bean, prose.bean);
     fill(origin, prose.origin);
   }

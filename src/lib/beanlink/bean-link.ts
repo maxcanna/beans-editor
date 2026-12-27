@@ -170,15 +170,19 @@ export function nameFromUrl(url: URL): string {
 
 /** Drops the punctuation of the sentence around a URL: "(https://shop.example/x)." is about `…/x`. */
 function trimPunctuation(url: string): string {
-  const count = (text: string, char: string) => text.split(char).length - 1;
-  for (let end = url; ;) {
-    const last = end.at(-1) ?? '';
-    const open = { ')': '(', ']': '[', '}': '{' }[last];
+  const PAIRS: Record<string, string> = { ')': '(', ']': '[', '}': '{' };
+  const counts = new Map<string, number>();
+  for (const char of url) counts.set(char, (counts.get(char) ?? 0) + 1);
+  const count = (char: string) => counts.get(char) ?? 0;
+  let end = url.length;
+  for (; end > 0; end--) {
+    const last = url.charAt(end - 1);
+    const open = PAIRS[last];
     // A bracket opened inside the URL belongs to it.
-    const extra = open ? count(end, last) > count(end, open) : /[.,;:!?…’”»]/.test(last);
-    if (!extra) return end;
-    end = end.slice(0, -1);
+    if (open ? count(last) <= count(open) : !/[.,;:!?…’”»]/.test(last)) break;
+    counts.set(last, count(last) - 1);
   }
+  return url.slice(0, end);
 }
 
 /** Finds the first http(s) URL in what an app shared (Android puts it in `text` more often than `url`). */
