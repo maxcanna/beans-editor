@@ -385,3 +385,17 @@ test('does not offer an outdated link while a number is out of range', async ({ 
   await dialog.getByLabel('Cost').fill('19');
   await expect(link).toBeVisible();
 });
+
+test('reads a link shared while offline once the connection is back', async ({ page, context }) => {
+  await mockJina(page);
+  // Offline from the start, as the page sees it.
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'onLine', { get: () => false, configurable: true }),
+  );
+  await page.goto(`/?shared-link=${encodeURIComponent(PRODUCT)}`);
+  const dialog = page.getByTestId('add-from-link');
+  await expect(dialog.getByRole('status')).toContainText("You're offline");
+  await context.setOffline(true);
+  await context.setOffline(false);
+  await expect(dialog.getByLabel('Name')).toHaveValue('Colombia Motta');
+});

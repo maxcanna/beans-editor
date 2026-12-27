@@ -38,6 +38,8 @@
   let input = $state('');
   let error = $state<string | null>(null);
   let online = $state(navigator.onLine);
+  /** A URL came in while offline: it's read as soon as the connection is back. */
+  let waitingForNetwork = false;
   /** The review form: the same fields as the bean dialog, so a bean looks alike wherever it's edited. */
   let form = $state(beanForm(newBean()));
   let submitted = $state(false);
@@ -121,6 +123,7 @@
       error = m.link_invalid();
       return;
     }
+    waitingForNetwork = !online;
     if (!online) return;
     error = null;
     readingHost = url.hostname.replace(/^www\./, '');
@@ -145,6 +148,7 @@
   /** Stops reading, or skips it: the form opens with what the link itself says. */
   function fillByHand() {
     clearTimeout(typingTimer);
+    waitingForNetwork = false;
     controller?.abort();
     const url = findSharedUrl(input);
     form = beanFormFromShared(url ? { name: nameFromUrl(url), url: url.href } : { name: '' });
@@ -172,8 +176,15 @@
     error = null;
     const url = findSharedUrl(input);
     // Only a link that could be complete: a pause mid-typing must not send half an address to the reader.
-    if (!online || !url || !looksComplete(url)) return;
+    const complete = url !== undefined && looksComplete(url);
+    waitingForNetwork = complete && !online;
+    if (!complete || !online) return;
     typingTimer = setTimeout(() => void read(), 1000);
+  }
+
+  function onOnline() {
+    online = true;
+    if (waitingForNetwork) void read();
   }
 
   onMount(() => {
@@ -185,7 +196,7 @@
   });
 </script>
 
-<svelte:window onoffline={() => (online = false)} ononline={() => (online = true)} />
+<svelte:window onoffline={() => (online = false)} ononline={onOnline} />
 <svelte:document onvisibilitychange={onVisibilityChange} />
 
 <Dialog.Root open onOpenChange={(open) => !open && leave()}>
