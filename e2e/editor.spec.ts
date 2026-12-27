@@ -443,6 +443,7 @@ test('blocks deleting a bean that brews use and offers to archive it', async ({ 
   await dialog.getByRole('button', { name: 'Delete' }).click();
   const confirm = page.getByTestId('confirm-delete');
   await expect(confirm).toContainText("can't be deleted because brews use it (brews: 1)");
+  await expect(page.getByRole('alertdialog', { name: 'Still in use' })).toBeVisible();
   await confirm.getByRole('button', { name: 'Archive' }).click();
   await expect(dialog).toBeHidden();
 
@@ -466,6 +467,7 @@ test('deletes a bean no brew uses', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Delete' }).click();
   const confirm = page.getByTestId('confirm-delete');
   await expect(page.getByRole('alertdialog')).toContainText('Delete this bean?');
+  await expect(page.getByRole('alertdialog', { name: 'Delete for good?' })).toBeVisible();
   await confirm.getByRole('button', { name: 'Delete' }).click();
   await expect(page.getByRole('button', { name: /Unused Lot/ })).toBeHidden();
   await expect(page.getByRole('tab', { name: 'Beans 1' })).toBeVisible();
@@ -790,6 +792,7 @@ test('asks before Escape or a tap outside throws away what was typed in a dialog
   await page.getByRole('button', { name: /Unused Lot/ }).click();
   await dialog.getByLabel('Name').fill('Typed but not saved');
   await page.keyboard.press('Escape');
+  await expect(page.getByRole('alertdialog', { name: 'Discard your changes?' })).toBeVisible();
   await expect(page.getByTestId('confirm-discard')).toBeVisible();
   await page.getByRole('button', { name: 'Keep editing' }).click();
   await expect(dialog.getByLabel('Name')).toHaveValue('Typed but not saved');

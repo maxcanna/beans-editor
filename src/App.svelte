@@ -258,7 +258,7 @@
     <!-- Above the record dialogs: a file can be dropped while one is open. -->
     <AlertDialog.Overlay class="fixed inset-0 z-[60] bg-black/40" />
     <AlertDialog.Content
-      class="fixed top-1/2 left-1/2 z-[70] w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 space-y-4 rounded-2xl border border-border bg-surface p-6 shadow-xl"
+      class="fixed top-1/2 left-1/2 z-[70] flex w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-2xl border border-border bg-surface p-6 shadow-xl"
     >
       <AlertDialog.Title class="text-lg font-semibold">{pending?.title ?? ''}</AlertDialog.Title>
       <AlertDialog.Description class="text-sm text-muted">
