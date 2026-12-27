@@ -9,6 +9,7 @@
   import { hasOpenEdits } from './lib/editor/open-forms.svelte';
   import { EditorSession } from './lib/editor/session.svelte';
   import type { BackupProblem } from './lib/formats/backup/backup';
+  import { canReceiveShares } from './lib/share/support';
   import { consumeShare, readLocalFile, type IncomingFile } from './lib/files/incoming';
 
   // Heavy code (zip parsing, the editor) is split into lazy chunks; the
@@ -137,14 +138,17 @@
 
   const SOURCE_URL = 'https://github.com/maxcanna/beans-editor';
 
-  /** What the home screen says, per device: sharing from another app only exists on a phone or tablet. */
+  const shares = canReceiveShares(navigator);
+  /** What the home screen says, per device: sharing from another app only exists on Android phones and tablets. */
   const howto = [
-    { icon: Share2, title: m.howto_share_title(), body: m.howto_share_body(), touchOnly: true },
+    ...(shares
+      ? [{ icon: Share2, title: m.howto_share_title(), body: m.howto_share_body(), touchOnly: true }]
+      : []),
     { icon: FolderOpen, title: m.howto_open_title(), body: m.howto_open_body() },
     {
       icon: Link,
       title: m.howto_link_title(),
-      body: m.howto_link_body(),
+      body: shares ? m.howto_link_body() : m.howto_link_body_paste(),
       desktopBody: m.howto_link_body_desktop(),
     },
   ];
@@ -241,7 +245,9 @@
 
       <section aria-labelledby="howto-title" class="flex flex-col gap-4" data-testid="howto">
         <h2 id="howto-title" class="font-semibold">{m.howto_title()}</h2>
-        <ul class="grid gap-3 mouse:sm:grid-cols-2 touch:sm:grid-cols-3">
+        <ul
+          class="grid gap-3 mouse:sm:grid-cols-2 {shares ? 'touch:sm:grid-cols-3' : 'touch:sm:grid-cols-2'}"
+        >
           {#each howto as step (step.title)}
             <li
               class={[

@@ -15,12 +15,17 @@ test('opens a backup from the file picker into the editor', async ({ page }) => 
   await expect(page.getByRole('button', { name: /Finca Example/ })).toBeVisible();
 });
 
-test('explains how to use the app on this device and links to the source', async ({ page, isMobile }) => {
+test('explains how to use the app on this device and links to the source', async ({
+  page,
+  isMobile,
+  userAgent,
+}) => {
   await page.goto('/');
   const howto = page.getByTestId('howto');
   const step = (name: string) => howto.getByRole('heading', { name });
-  // Sharing a backup from Beanconqueror only exists on a phone or tablet.
-  if (isMobile) await expect(step('Share a backup from Beanconqueror')).toBeVisible();
+  // Sharing a backup from Beanconqueror only exists on an Android phone or tablet.
+  const shares = isMobile && !userAgent?.includes('iPhone');
+  if (shares) await expect(step('Share a backup from Beanconqueror')).toBeVisible();
   else await expect(step('Share a backup from Beanconqueror')).toBeHidden();
   await expect(step('Open a backup file')).toBeVisible();
   await expect(step('Add a bean from a shop page')).toBeVisible();
@@ -28,7 +33,9 @@ test('explains how to use the app on this device and links to the source', async
   const link = howto.getByRole('listitem').filter({ hasText: 'Add a bean from a shop page' });
   if (isMobile) {
     await expect(link).toContainText(
-      'share its URL with Beans Editor, or choose Add bean from URL and paste it',
+      shares
+        ? 'share its URL with Beans Editor, or choose Add bean from URL and paste it'
+        : 'choose Add bean from URL and paste it',
       {
         useInnerText: true,
       },
@@ -142,5 +149,22 @@ test.describe('offline', () => {
     expect(payload).toContain('https://shop.example/products/guji-natural?v=2');
     // The share parameter is consumed, so a reload doesn't reopen the dialog.
     await expect(page).toHaveURL(/\/$/);
+  });
+});
+
+test.describe('on an iPhone', () => {
+  test.use({
+    userAgent:
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+    hasTouch: true,
+    isMobile: true,
+  });
+
+  test('does not offer sharing, which iOS keeps from web apps', async ({ page }) => {
+    await page.goto('/');
+    const howto = page.getByTestId('howto');
+    await expect(howto.getByRole('listitem')).toHaveCount(2);
+    await expect(howto).toContainText("Copy the URL of the roaster's product page");
+    await expect(howto).not.toContainText('share');
   });
 });

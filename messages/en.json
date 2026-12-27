@@ -11,6 +11,7 @@
   "howto_open_body": "Export a backup from Beanconqueror and save it, then choose Open file above or drop the zip on this page.",
   "howto_link_title": "Add a bean from a shop page",
   "howto_link_body": "On the roaster's product page, share its URL with Beans Editor, or choose Add bean from URL and paste it. Beanconqueror opens its Add Bean screen, filled in and ready to save.",
+  "howto_link_body_paste": "Copy the URL of the roaster's product page, choose Add bean from URL and paste it. Beanconqueror opens its Add Bean screen, filled in and ready to save.",
   "howto_link_body_desktop": "While editing a backup, choose Add bean from URL, paste the roaster's product page URL and check what was found. The bean is added to the backup.",
   "howto_finish": "When you finish editing, download the backup and import it in Beanconqueror from Settings, Transfer data, Import.",
   "privacy_note": "Files never leave your device.",
