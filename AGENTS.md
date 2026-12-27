@@ -30,7 +30,7 @@ Always install the shadcn-svelte skill before touching the UI: `npx skills add h
 
 ## Definition of done
 
-Every change must pass `yarn validate` and `yarn test:e2e` before it is pushed. Add or update tests with the change: unit tests for parsing, writing and state; e2e tests for user flows. Never skip, disable or loosen a test to get green.
+Every change must pass `yarn validate` and `yarn test:e2e` before it is pushed. Add or update tests with the change: unit tests for parsing, writing and state; e2e tests for user flows, and a new screen joins `e2e/accessibility.spec.ts`. Never skip, disable or loosen a test to get green.
 
 ## Versioning
 

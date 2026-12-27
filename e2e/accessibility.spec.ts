@@ -1,0 +1,50 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { backupData, backupZip } from './helpers';
+
+/** The automated part of WCAG 2.2 AA: it can't judge everything, but what it finds is wrong. */
+async function expectAccessible(page: Page) {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
+    .analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((node) => node.html).join('\n')}`)).toEqual([]);
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`every screen passes the accessibility rules in ${colorScheme} mode`, async ({ page }) => {
+    // Without the transitions, colours are measured as they end up.
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await page.goto('/');
+    await expectAccessible(page);
+
+    await page.getByTestId('file-input').setInputFiles({
+      name: 'my-backup.zip',
+      mimeType: 'application/zip',
+      buffer: backupZip(backupData()),
+    });
+    await expect(page.getByTestId('backup-editor')).toBeVisible();
+    await expectAccessible(page);
+
+    await page.getByRole('button', { name: /Unused Lot/ }).click();
+    const dialog = page.getByTestId('bean-dialog');
+    await dialog.getByLabel('Name').fill('');
+    await dialog.getByRole('button', { name: 'Add origin' }).click();
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog.getByText('Required')).toBeVisible();
+    await expectAccessible(page);
+
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('confirm-discard')).toBeVisible();
+    await expectAccessible(page);
+    await page.getByRole('button', { name: 'Discard changes' }).click();
+
+    for (const tab of [/^Brews/, /^Grinders/, /^Methods/]) {
+      await page.getByRole('tab', { name: tab }).click();
+      await expectAccessible(page);
+    }
+
+    await page.getByRole('button', { name: 'Add bean from URL' }).click();
+    await expect(page.getByTestId('add-from-link')).toBeVisible();
+    await expectAccessible(page);
+  });
+}
