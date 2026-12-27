@@ -411,3 +411,14 @@ test('says when the URL dialog fails to load, and loads it on retry', async ({ p
   await alert.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByTestId('add-from-link').getByLabel('Name')).toHaveValue('Colombia Motta');
 });
+
+test('says that the URL goes to an outside service', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('file-input').setInputFiles({
+    name: 'Beanconqueror.zip',
+    mimeType: 'application/zip',
+    buffer: backupZip(),
+  });
+  await page.getByRole('button', { name: 'Add bean from URL' }).click();
+  await expect(page.getByTestId('add-from-link')).toContainText('Jina Reader, an outside service');
+});
