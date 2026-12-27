@@ -15,6 +15,14 @@ import {
 } from './draft';
 
 /**
+ * Asks the browser not to clear this site's storage when space runs low, now that it holds work that is nowhere
+ * else. It may say no, or ask the user (Firefox); the draft is stored either way.
+ */
+function keepStorage() {
+  navigator.storage?.persist?.().catch(() => false);
+}
+
+/**
  * The backup being edited. Every change replaces `data` with a new object
  * (see records.ts) and is written to IndexedDB straight away: changes are
  * whole-record saves, not keystrokes, and a delayed write could be lost when
@@ -82,6 +90,7 @@ export class EditorSession {
 
   update(change: (data: BackupData) => BackupData) {
     if (!this.data) return;
+    if (!this.dirty) keepStorage();
     this.data = change(this.data);
     this.dirty = true;
     this.#unstored = true;

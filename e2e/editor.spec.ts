@@ -965,3 +965,22 @@ test('warns when a part of the backup is missing, and keeps the rest', async ({ 
   await alert.getByRole('button', { name: 'Dismiss' }).click();
   await expect(alert).toBeHidden();
 });
+
+test('asks the browser to keep its storage once there is unsaved work', async ({ page }) => {
+  await page.evaluate(() => {
+    StorageManager.prototype.persist = () => {
+      document.body.dataset['persist'] = String(Number(document.body.dataset['persist'] ?? 0) + 1);
+      return Promise.resolve(true);
+    };
+  });
+  await openBackup(page);
+  const body = page.locator('body');
+  await expect(body).not.toHaveAttribute('data-persist');
+  await renameUnusedLot(page, 'Once');
+  await expect(body).toHaveAttribute('data-persist', '1');
+  await page.getByRole('button', { name: /Once/ }).click();
+  await page.getByTestId('bean-dialog').getByLabel('Name').fill('Twice');
+  await page.getByTestId('bean-dialog').getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('button', { name: /Twice/ })).toBeVisible();
+  await expect(body).toHaveAttribute('data-persist', '1');
+});
