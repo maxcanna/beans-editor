@@ -454,6 +454,27 @@ function pickVariant(product: ShopifyProduct, url: URL) {
   );
 }
 
+/** Option names, and values under a name that doesn't say, that are about grinding the beans. */
+const GRIND_NAME = /grind|ground|macina|mahl|mouture|moulu|molienda|molido|moagem|mo[ií]do/i;
+const WHOLE_BEAN =
+  /^\s*(?:whole[- ]?beans?|in grani|ganze bohnen?|en grains?|grains? entiers?|en grano|grano entero|em gr[aã]os?)/i;
+
+/**
+ * The variant's title and the shop's option values, without the grind: "Whole bean, Filter, Espresso" is how a bag
+ * can be ground, not how it was roasted.
+ */
+function roastOptions(product: ShopifyProduct, variantTitle = ''): { variant: string; all: string } {
+  const options = product.options ?? [];
+  const grind = options.map(
+    (o) => GRIND_NAME.test(o.name ?? '') || (o.values ?? []).some((value) => WHOLE_BEAN.test(value)),
+  );
+  // Shopify joins the chosen values in the order of the options.
+  const parts = variantTitle.split(' / ');
+  const variant = parts.length === options.length ? parts.filter((_, i) => !grind[i]) : parts;
+  const values = options.filter((_, i) => !grind[i]).flatMap((o) => o.values ?? []);
+  return { variant: variant.join(' / '), all: values.join(' / ') };
+}
+
 function fromShopify(product: ShopifyProduct, url: URL): { bean: Partial<SharedBean>; prose: string } {
   const bean: Partial<SharedBean> = {};
   if (product.title) bean.name = product.title.trim();
@@ -465,8 +486,9 @@ function fromShopify(product: ShopifyProduct, url: URL): { bean: Partial<SharedB
   const price = Number(variant?.price);
   if (Number.isFinite(price) && price > 0) bean.cost = price;
   const tags = Array.isArray(product.tags) ? product.tags.join(', ') : (product.tags ?? '');
+  const roast = roastOptions(product, variant?.title);
   bean.bean_roasting_type =
-    parseRoastingType(variant?.title) ?? parseRoastingType(optionText) ?? parseRoastingType(tags);
+    parseRoastingType(roast.variant) ?? parseRoastingType(roast.all) ?? parseRoastingType(tags);
   if (variant?.barcode && /^\d{8,14}$/.test(variant.barcode)) bean.ean_article_number = variant.barcode;
   return { bean, prose: htmlToText(product.body_html ?? '') };
 }

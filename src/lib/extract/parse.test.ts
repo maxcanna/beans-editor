@@ -261,6 +261,33 @@ Roasted on 15 September 2026, shipped the next day.
     });
   });
 
+  it('does not take the grind a shop offers for the roast type', () => {
+    const url = new URL('https://shop.example/products/kenya-aa');
+    const product = (name: string, title: string) => ({
+      title: 'Kenya AA',
+      options: [
+        { name: 'Size', values: ['250g', '1kg'] },
+        { name, values: ['Whole Bean', 'Espresso', 'Filter', 'Moka'] },
+      ],
+      variants: [{ title }],
+    });
+    const type = (shopify: object) => extractBean(url, { shopify }).bean_roasting_type;
+    expect(type(product('Grind', '250g / Whole Bean'))).toBeUndefined();
+    expect(type(product('Macinatura', '250g / Espresso'))).toBeUndefined();
+    // The values give the grind away when the name doesn't.
+    expect(type(product('Style', '250g / Espresso'))).toBeUndefined();
+    expect(type({ ...product('Grind', '250g / Espresso'), tags: 'filter' })).toBe('FILTER');
+    // An option that is about the roast still counts.
+    const roast = [
+      { name: 'Size', values: ['250g'] },
+      { name: 'Roast', values: ['Filter', 'Espresso'] },
+    ];
+    expect(type({ options: roast, variants: [{ title: '250g / Espresso' }] })).toBe('ESPRESSO');
+    expect(type({ options: roast, variants: [{ title: '250g' }] })).toBe('OMNI');
+    const both = [{ name: 'Type', values: ['Filter, whole beans', 'Espresso, whole beans'] }];
+    expect(type({ options: both, variants: [{ title: 'Filter, whole beans' }] })).toBe('FILTER');
+  });
+
   it('falls back to the URL for the name and the host for the roaster', () => {
     const url = new URL('https://www.roaster.example/coffee/ethiopia-guji-natural');
     expect(extractBean(url, { markdown: 'Markdown Content:\nNothing useful here.' })).toEqual({
