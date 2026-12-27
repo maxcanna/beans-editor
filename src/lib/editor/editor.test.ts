@@ -12,6 +12,8 @@ import {
   localDay,
   newBean,
   validateBean,
+  type BeanForm,
+  type BeanOrigin,
 } from './beans';
 import {
   clearDraft,
@@ -290,6 +292,23 @@ describe('beans', () => {
       bean_information: 'percentage',
     });
     expect(validateBean(form, 10).rating).toBeUndefined();
+  });
+
+  it('checks the numbers of each origin, and amounts a link could not carry', () => {
+    const errors = (origins: Partial<BeanOrigin>[], extra: Partial<BeanForm> = {}) =>
+      validateBean({
+        ...beanForm(bean('b')),
+        ...extra,
+        bean_information: origins.map((o) => ({ ...emptyOrigin(), ...o })),
+      });
+    // The sum is fine, but neither percentage is.
+    expect(errors([{ percentage: 150 }, { percentage: -50 }])).toEqual({
+      bean_information: 'origin_percentage',
+    });
+    expect(errors([{ fob_price: -3 }])).toEqual({ bean_information: 'origin_price' });
+    expect(errors([{ purchasing_price: 5e9 }])).toEqual({ bean_information: 'origin_price' });
+    expect(errors([{ percentage: 40, fob_price: 3 }, { percentage: 60 }])).toEqual({});
+    expect(errors([], { cost: 1e17, weight: 1e17 })).toEqual({ cost: 'range', weight: 'range' });
   });
 });
 

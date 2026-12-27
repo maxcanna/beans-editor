@@ -247,7 +247,18 @@ export function newBean(now = Date.now()): BackupRecord {
   };
 }
 
-export type BeanErrors = Partial<Record<keyof BeanForm, 'required' | 'negative' | 'range' | 'percentage'>>;
+export type BeanErrors = Partial<
+  Record<
+    keyof BeanForm,
+    'required' | 'negative' | 'range' | 'percentage' | 'origin_percentage' | 'origin_price'
+  >
+>;
+
+/** Far above any real amount, and small enough for the whole-number fields of a link (uint32). */
+const MAX_AMOUNT = 1_000_000_000;
+
+export const isPercentage = (value: number | null) => value === null || (value >= 0 && value <= 100);
+export const isAmount = (value: number | null) => value === null || (value >= 0 && value <= MAX_AMOUNT);
 
 /** Problems that stop a bean form from saving. `maxRating` is the backup's SETTINGS.bean_rating (default 5). */
 export function validateBean(form: BeanForm, maxRating = 5): BeanErrors {
@@ -255,11 +266,16 @@ export function validateBean(form: BeanForm, maxRating = 5): BeanErrors {
   if (form.name.trim() === '') errors.name = 'required';
   for (const key of ['weight', 'cost'] as const) {
     const value = form[key];
-    if (value !== null && value < 0) errors[key] = 'negative';
+    if (!isAmount(value)) errors[key] = (value ?? 0) < 0 ? 'negative' : 'range';
   }
   if (form.rating !== null && (form.rating < 0 || form.rating > maxRating)) errors.rating = 'range';
   const total = form.bean_information.reduce((sum, o) => sum + (o.percentage ?? 0), 0);
-  if (total > 100) errors.bean_information = 'percentage';
+  if (form.bean_information.some((o) => !isPercentage(o.percentage))) {
+    errors.bean_information = 'origin_percentage';
+  } else if (total > 100) errors.bean_information = 'percentage';
+  else if (form.bean_information.some((o) => !isAmount(o.purchasing_price) || !isAmount(o.fob_price))) {
+    errors.bean_information = 'origin_price';
+  }
   return errors;
 }
 

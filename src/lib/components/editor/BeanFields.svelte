@@ -2,7 +2,14 @@
   import { Plus, X } from '@lucide/svelte';
   import { m } from '$paraglide/messages';
   import { BLENDS, FREEZING_STORAGES, ROASTING_TYPES, ROASTS } from '../../formats/backup/enums';
-  import { emptyOrigin, type BeanErrors, type BeanForm, type BeanOrigin } from '../../editor/beans';
+  import {
+    emptyOrigin,
+    isAmount,
+    isPercentage,
+    type BeanErrors,
+    type BeanForm,
+    type BeanOrigin,
+  } from '../../editor/beans';
   import {
     BLEND_LABELS,
     ERROR_LABELS,
@@ -250,6 +257,11 @@
             step="any"
             inputmode="decimal"
             bind:value={origin.percentage}
+            aria-invalid={errors.bean_information === 'percentage' ||
+            (errors.bean_information && !isPercentage(origin.percentage))
+              ? 'true'
+              : undefined}
+            aria-describedby={errors.bean_information ? 'err-origins' : undefined}
           />
         </label>
         {#each PRICE_FIELDS as field (field.key)}
@@ -262,6 +274,8 @@
               step="any"
               inputmode="decimal"
               bind:value={origin[field.key]}
+              aria-invalid={errors.bean_information && !isAmount(origin[field.key]) ? 'true' : undefined}
+              aria-describedby={errors.bean_information ? 'err-origins' : undefined}
             />
           </label>
         {/each}

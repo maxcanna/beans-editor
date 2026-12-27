@@ -370,3 +370,18 @@ test('asks before Back throws away edits on the review form, and not without', a
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
 });
+
+test('does not offer an outdated link while a number is out of range', async ({ page }) => {
+  await mockJina(page);
+  await page.goto(`/?shared-link=${encodeURIComponent(PRODUCT)}`);
+  const dialog = page.getByTestId('add-from-link');
+  const link = dialog.getByTestId('open-in-beanconqueror');
+  await expect(link).toBeVisible();
+  await dialog.getByLabel('Cost').fill('100000000000000000');
+  await expect(link).toBeHidden();
+  // aria-disabled, but a tap still says what's wrong.
+  await dialog.getByRole('button', { name: 'Open in Beanconqueror' }).click({ force: true });
+  await expect(dialog.getByLabel('Cost')).toHaveAccessibleDescription('Out of range');
+  await dialog.getByLabel('Cost').fill('19');
+  await expect(link).toBeVisible();
+});

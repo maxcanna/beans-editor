@@ -51,4 +51,6 @@ export const ERROR_LABELS = {
   negative: m.error_negative,
   range: m.error_range,
   percentage: m.error_percentage,
+  origin_percentage: m.error_origin_percentage,
+  origin_price: m.error_origin_price,
 } as const;
