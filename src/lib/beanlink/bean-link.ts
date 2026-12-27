@@ -43,6 +43,8 @@ export interface SharedBean {
   note?: string;
   roast?: Roast;
   roast_custom?: string;
+  /** The roast level, 0 to 5 in half steps. */
+  roast_range?: number;
   beanMix?: Blend;
   bean_roasting_type?: RoastingType;
   aromatics?: string;
@@ -104,7 +106,8 @@ export function encodeBean(bean: SharedBean): Uint8Array {
   const str = (field: number, value: string | undefined) => {
     if (value) w.string(field, value);
   };
-  // BeanProto stores weight and cost as uint64: a double there is skipped by the app.
+  // Whole numbers go as uint64, which every version of the app reads. Doubles are read since 8.8 only;
+  // older versions skip the field, so weight and cost are rounded rather than lost there.
   const num = (field: number, value: number | undefined) => {
     const whole = wholeNumber(value);
     if (whole !== undefined) w.uint(field, whole);
@@ -115,6 +118,11 @@ export function encodeBean(bean: SharedBean): Uint8Array {
   str(4, bean.note);
   str(5, bean.roaster);
   if (bean.roast) w.uint(7, ROAST_NUMBERS[bean.roast]);
+  // Half a roast level can't be rounded without being wrong, so versions before 8.8 leave it blank.
+  if (bean.roast_range) {
+    if (Number.isInteger(bean.roast_range)) w.uint(8, bean.roast_range);
+    else w.double(8, bean.roast_range);
+  }
   if (bean.beanMix) w.uint(9, BLEND_NUMBERS[bean.beanMix]);
   str(10, bean.roast_custom);
   str(11, bean.aromatics);

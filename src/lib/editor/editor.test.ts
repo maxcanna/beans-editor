@@ -146,6 +146,21 @@ describe('beans', () => {
     });
   });
 
+  it('edits the roast level and carries it into a link and back', () => {
+    const stored = bean('b1', { roast_range: 2 });
+    const form = beanForm(stored);
+    expect(form.roast_range).toBe(2);
+    form.roast_range = 3.5;
+    expect(applyBeanForm(stored, form)).toEqual({ ...stored, roast_range: 3.5 });
+    expect(beanFormFromShared(sharedFromBeanForm(form)).roast_range).toBe(3.5);
+    form.roast_range = null;
+    expect(applyBeanForm(stored, form)).toEqual({ ...stored, roast_range: 0 });
+    expect(sharedFromBeanForm(form).roast_range).toBeUndefined();
+    // A backup from before the field existed doesn't gain it.
+    const old = bean('b2');
+    expect(applyBeanForm(old, beanForm(old))).toEqual(old);
+  });
+
   it('writes an unchanged bean back exactly as it was', () => {
     const stored = bean('b1', {
       roastingDate: '2025-04-29T22:00:00.000Z',
@@ -319,6 +334,13 @@ describe('beans', () => {
       bean_information: 'percentage',
     });
     expect(validateBean(form, 10).rating).toBeUndefined();
+    for (const [level, error] of [
+      [-1, 'range'],
+      [5.5, 'range'],
+      [5, undefined],
+    ] as const) {
+      expect(validateBean({ ...form, roast_range: level }).roast_range).toBe(error);
+    }
   });
 
   it('checks the numbers of each origin, and amounts a link could not carry', () => {

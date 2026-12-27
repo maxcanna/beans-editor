@@ -55,6 +55,7 @@ test('edits a bean and downloads a backup that keeps everything else', async ({ 
   const dialog = page.getByTestId('bean-dialog');
   await dialog.getByLabel('Roaster').fill('New Roasters');
   await dialog.getByLabel('Degree of roast').selectOption('FULL_CITY_ROAST');
+  await dialog.getByLabel('Roast level (0 to 5)').fill('3.5');
   await dialog.getByRole('button', { name: 'Add origin' }).click();
   await dialog.getByLabel('Country').fill('Kenya');
   await dialog.getByRole('button', { name: 'Save' }).click();
@@ -71,6 +72,7 @@ test('edits a bean and downloads a backup that keeps everything else', async ({ 
         ...expected.BEANS[0],
         roaster: 'New Roasters',
         roast: 'FULL_CITY_ROAST',
+        roast_range: 3.5,
         bean_information: [
           {
             purchasing_price: 0,

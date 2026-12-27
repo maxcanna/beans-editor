@@ -1,7 +1,7 @@
 /**
  * The smallest protobuf writer that covers Beanconqueror's BeanProto
  * (src/classes/bean/bean.proto in graphefruit/Beanconqueror): varints,
- * strings and nested messages (its numbers are all unsigned integers). DOM-free, so the service worker can use it.
+ * doubles, strings and nested messages. DOM-free, so the service worker can use it.
  */
 export class ProtoWriter {
   #bytes: number[] = [];
@@ -30,6 +30,14 @@ export class ProtoWriter {
       throw new RangeError(`Field ${field}: ${value} is not a uint`);
     this.#tag(field, 0);
     this.#varint(value);
+    return this;
+  }
+
+  double(field: number, value: number): this {
+    this.#tag(field, 1);
+    const bytes = new Uint8Array(8);
+    new DataView(bytes.buffer).setFloat64(0, value, true);
+    this.#bytes.push(...bytes);
     return this;
   }
 

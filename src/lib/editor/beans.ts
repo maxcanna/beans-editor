@@ -41,6 +41,8 @@ export interface BeanForm {
   bean_roasting_type: RoastingType;
   roast: Roast;
   roast_custom: string;
+  /** The app's second "Degree of Roast", a scale from 0 (not set) to MAX_ROAST_RANGE in half steps. */
+  roast_range: number | null;
   beanMix: Blend;
   weight: number | null;
   cost: number | null;
@@ -126,6 +128,7 @@ export function beanForm(bean: BackupRecord): BeanForm {
     bean_roasting_type: (text(b['bean_roasting_type']) || 'UNKNOWN') as RoastingType,
     roast: (text(b['roast']) || 'UNKNOWN') as Roast,
     roast_custom: text(b['roast_custom']),
+    roast_range: num(b['roast_range']),
     beanMix: (text(b['beanMix']) || 'UNKNOWN') as Blend,
     weight: num(b['weight']),
     cost: num(b['cost']),
@@ -246,6 +249,9 @@ export type BeanErrors = Partial<
   >
 >;
 
+/** The end of the app's roast level slider (bean-general-information.component.html). */
+export const MAX_ROAST_RANGE = 5;
+
 /** Far above any real amount, and small enough for the whole-number fields of a link (uint32). */
 const MAX_AMOUNT = 1_000_000_000;
 
@@ -261,6 +267,9 @@ export function validateBean(form: BeanForm, maxRating = 5): BeanErrors {
     if (!isAmount(value)) errors[key] = (value ?? 0) < 0 ? 'negative' : 'range';
   }
   if (form.rating !== null && (form.rating < 0 || form.rating > maxRating)) errors.rating = 'range';
+  if (form.roast_range !== null && (form.roast_range < 0 || form.roast_range > MAX_ROAST_RANGE)) {
+    errors.roast_range = 'range';
+  }
   const total = form.bean_information.reduce((sum, o) => sum + (o.percentage ?? 0), 0);
   if (form.bean_information.some((o) => !isPercentage(o.percentage))) {
     errors.bean_information = 'origin_percentage';
@@ -336,6 +345,7 @@ export function beanFormFromShared(shared: SharedBean): BeanForm {
     bean_roasting_type: shared.bean_roasting_type ?? 'UNKNOWN',
     roast: shared.roast ?? 'UNKNOWN',
     roast_custom: shared.roast_custom ?? '',
+    roast_range: shared.roast_range ?? null,
     beanMix: shared.beanMix ?? base.beanMix,
     weight: shared.weight ?? null,
     cost: shared.cost ?? null,
@@ -376,6 +386,7 @@ export function sharedFromBeanForm(form: BeanForm): SharedBean {
     bean_roasting_type: form.bean_roasting_type === 'UNKNOWN' ? undefined : form.bean_roasting_type,
     roast: form.roast === 'UNKNOWN' ? undefined : form.roast,
     roast_custom: form.roast === 'CUSTOM_ROAST' ? str(form.roast_custom) : undefined,
+    roast_range: form.roast_range || undefined,
     beanMix: form.beanMix === 'UNKNOWN' ? undefined : form.beanMix,
     weight: form.weight || undefined,
     cost: form.cost || undefined,

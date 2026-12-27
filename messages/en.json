@@ -72,6 +72,7 @@
   "bean_roasting_type": "Roast type",
   "bean_roast": "Degree of roast",
   "bean_roast_custom": "Custom degree of roast",
+  "bean_roast_range": "Roast level (0 to {max})",
   "bean_blend": "Blend",
   "bean_weight": "Weight (g)",
   "bean_cost": "Cost",

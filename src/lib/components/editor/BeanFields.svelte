@@ -6,6 +6,7 @@
     emptyOrigin,
     isAmount,
     isPercentage,
+    MAX_ROAST_RANGE,
     type BeanErrors,
     type BeanForm,
     type BeanOrigin,
@@ -99,6 +100,21 @@
       <input class={inputClass} bind:value={form.roast_custom} />
     </label>
   {/if}
+  <label class={labelClass}>
+    {m.bean_roast_range({ max: MAX_ROAST_RANGE })}
+    <input
+      class={inputClass}
+      type="number"
+      min="0"
+      max={MAX_ROAST_RANGE}
+      step="0.5"
+      inputmode="decimal"
+      bind:value={form.roast_range}
+      aria-invalid={errors.roast_range ? 'true' : undefined}
+      aria-describedby={errors.roast_range ? 'err-roast-range' : undefined}
+    />
+    {@render error(errors.roast_range && ERROR_LABELS[errors.roast_range](), 'err-roast-range')}
+  </label>
   <label class={labelClass}>
     {m.bean_blend()}
     <select class={inputClass} bind:value={form.beanMix}>
