@@ -339,3 +339,27 @@ test('asks before closing the review form with edits, and not without', async ({
   await page.getByRole('button', { name: 'Discard changes' }).click();
   await expect(dialog).toBeHidden();
 });
+
+test('asks before Back throws away edits on the review form, and not without', async ({ page }) => {
+  await mockJina(page);
+  const dialog = await openFromEditor(page);
+  await dialog.getByLabel('Product page URL').fill(PRODUCT);
+  const back = dialog.getByRole('button', { name: 'Back', exact: true });
+  await back.click();
+  await expect(dialog.getByLabel('Product page URL')).toHaveValue(PRODUCT);
+
+  await dialog.getByRole('button', { name: 'Fill in by hand' }).click();
+  await dialog.getByLabel('Name').fill('Typed');
+  await back.click();
+  const confirm = page.getByTestId('confirm-discard');
+  await expect(confirm).toContainText('Going back throws them away');
+  await confirm.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(dialog.getByLabel('Name')).toHaveValue('Typed');
+
+  await back.click();
+  await confirm.getByRole('button', { name: 'Discard changes' }).click();
+  await expect(dialog.getByLabel('Product page URL')).toHaveValue(PRODUCT);
+  // Nothing is left to lose, so Escape closes without a question.
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});

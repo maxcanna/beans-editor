@@ -115,6 +115,7 @@
   "replace_confirm": "Replace",
   "replace_cancel": "Keep editing",
   "discard_body": "You have changes here that aren't saved. Closing throws them away.",
+  "discard_back_body": "You have changes here that aren't saved. Going back throws them away.",
   "discard_confirm": "Discard changes",
   "close_title": "Close without downloading?",
   "close_body": "This backup has changes you haven't downloaded. Closing it throws them away.",

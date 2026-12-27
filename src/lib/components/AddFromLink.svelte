@@ -48,7 +48,8 @@
   let readingHost = $state('');
   /** The review form as it was filled in, to tell whether the user has edited it since. */
   let baseline = '';
-  let confirmingDiscard = $state(false);
+  /** Where the user was going when asked about their edits. */
+  let confirmingDiscard = $state<'close' | 'back' | null>(null);
   const dirty = $derived(step === 'review' && JSON.stringify(form) !== baseline);
   trackEdits(() => dirty);
 
@@ -56,7 +57,17 @@
   function guardClose(event: Event) {
     if (!dirty || confirmingDiscard) return;
     event.preventDefault();
-    confirmingDiscard = true;
+    confirmingDiscard = 'close';
+  }
+  /** Back to the URL. The form is filled in again from there, so edits would be lost: ask first. */
+  function back() {
+    if (dirty && !confirmingDiscard) {
+      confirmingDiscard = 'back';
+      return;
+    }
+    confirmingDiscard = null;
+    step = 'link';
+    opening = null;
   }
   function leave() {
     clearTimeout(typingTimer);
@@ -304,14 +315,7 @@
               </span>
             {/if}
           </p>
-          <button
-            type="button"
-            class="{buttonClass} hover:bg-border/40"
-            onclick={() => {
-              step = 'link';
-              opening = null;
-            }}
-          >
+          <button type="button" class="{buttonClass} hover:bg-border/40" onclick={back}>
             {m.link_back()}
           </button>
           {#if onadd}
@@ -343,7 +347,11 @@
         </footer>
       {/if}
       {#if confirmingDiscard}
-        <ConfirmDiscard ondiscard={leave} oncancel={() => (confirmingDiscard = false)} />
+        <ConfirmDiscard
+          body={confirmingDiscard === 'back' ? m.discard_back_body() : undefined}
+          ondiscard={confirmingDiscard === 'back' ? back : leave}
+          oncancel={() => (confirmingDiscard = null)}
+        />
       {/if}
     </Dialog.Content>
   </Dialog.Portal>
