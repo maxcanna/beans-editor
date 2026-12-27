@@ -14,7 +14,11 @@ type SaveFilePicker = (options: {
   suggestedName: string;
   types?: { description: string; accept: Record<string, string[]> }[];
 }) => Promise<{
-  createWritable(): Promise<{ write(data: Blob): Promise<void>; close(): Promise<void> }>;
+  createWritable(): Promise<{
+    write(data: Blob): Promise<void>;
+    close(): Promise<void>;
+    abort(): Promise<void>;
+  }>;
 }>;
 
 /**
@@ -26,19 +30,27 @@ export async function download(bytes: Uint8Array, fileName: string, type = ZIP_T
   const blob = new Blob([bytes as BlobPart], { type });
   const picker = (window as unknown as { showSaveFilePicker?: SaveFilePicker }).showSaveFilePicker;
   if (picker) {
+    let picked = false;
     try {
       const ext = /\.[^.]+$/.exec(fileName)?.[0] ?? '.zip';
       const handle = await picker({
         suggestedName: fileName,
         types: [{ description: fileName, accept: { [type]: [ext] } }],
       });
+      picked = true;
       const writable = await handle.createWritable();
-      await writable.write(blob);
-      await writable.close();
+      try {
+        await writable.write(blob);
+        await writable.close();
+      } catch (error) {
+        // A full disk, say. Without this the browser keeps the half-written file open next to the real one.
+        await writable.abort().catch(() => undefined);
+        throw error;
+      }
       return true;
     } catch (error) {
       // Dismissing the picker is the user saying no; any other failure falls back to a plain download.
-      if (error instanceof DOMException && error.name === 'AbortError') return false;
+      if (!picked && error instanceof DOMException && error.name === 'AbortError') return false;
     }
   }
   const url = URL.createObjectURL(blob);

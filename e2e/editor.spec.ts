@@ -997,3 +997,25 @@ test('has fields large enough for a phone not to zoom in on them', async ({ page
   await expect(page.getByTestId('bean-dialog')).toBeVisible();
   expect(Math.min(...(await sizes()))).toBeGreaterThanOrEqual(smallest);
 });
+
+test('falls back to a plain download when the picked file can not be written', async ({ page }) => {
+  await page.evaluate(() => {
+    const fail = () => Promise.reject(new DOMException('The disk is full', 'AbortError'));
+    const abort = () => {
+      document.body.dataset['aborted'] = 'yes';
+      return Promise.resolve();
+    };
+    Object.assign(window, {
+      showSaveFilePicker: () =>
+        Promise.resolve({
+          createWritable: () => Promise.resolve({ write: fail, close: () => Promise.resolve(), abort }),
+        }),
+    });
+  });
+  await openBackup(page);
+  await renameUnusedLot(page, 'Renamed');
+  const backup = await downloadBackup(page);
+  expect((backup['BEANS'] as { name: string }[]).map((bean) => bean.name)).toContain('Renamed');
+  await expect(page.locator('body')).toHaveAttribute('data-aborted', 'yes');
+  await expect(page.getByTestId('save-state')).toHaveCount(0);
+});
