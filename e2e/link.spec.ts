@@ -134,6 +134,13 @@ test('says when the shop page is gone and lets the bean be filled in by hand', a
   await expect(dialog.getByLabel('Website')).toHaveValue('https://roaster.example/products/ethiopia-guji');
 });
 
+test('says when the shop blocks the reader instead of calling the page gone', async ({ page }) => {
+  await mockJina(page, 'Title: Just a moment\n\nWarning: Target URL returned error 403: Forbidden');
+  await page.goto(`/?shared-link=${encodeURIComponent(PRODUCT)}`);
+  const dialog = page.getByTestId('add-from-link');
+  await expect(dialog.getByRole('alert')).toContainText("doesn't let its page be read");
+});
+
 test('reads a typed link without a button and shows that it is reading', async ({ page }) => {
   let release!: () => void;
   const held = new Promise<void>((resolve) => (release = resolve));

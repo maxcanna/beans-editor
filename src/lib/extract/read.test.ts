@@ -54,6 +54,18 @@ describe('readBean', () => {
     await expect(readBean(new URL('https://a.example/p/x'), fetchFn)).rejects.toEqual(new ReadError('dead'));
   });
 
+  it.each([
+    ['404', 'dead'],
+    ['410', 'dead'],
+    ['403', 'blocked'],
+    ['401', 'blocked'],
+    ['429', 'rate-limited'],
+    ['503', 'unreachable'],
+  ])('reports a shop that answers %s as %s', async (status, kind) => {
+    const fetchFn = async () => respond(`Title: x\n\nWarning: Target URL returned error ${status}: x`);
+    await expect(readBean(new URL('https://a.example/p/x'), fetchFn)).rejects.toMatchObject({ kind });
+  });
+
   it('reports rate limiting and network failures', async () => {
     await expect(
       readBean(new URL('https://a.example/p/x'), async () => respond('', 429)),

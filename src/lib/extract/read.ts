@@ -8,7 +8,8 @@ import type { SharedBean } from '../beanlink/bean-link';
 
 export const JINA = 'https://r.jina.ai/';
 
-export type ReadErrorKind = 'dead' | 'rate-limited' | 'unreachable';
+/** `dead`: the page is gone. `blocked`: the shop refuses to show it to the reader. */
+export type ReadErrorKind = 'dead' | 'blocked' | 'rate-limited' | 'unreachable';
 
 export class ReadError extends Error {
   constructor(readonly kind: ReadErrorKind) {
@@ -17,8 +18,14 @@ export class ReadError extends Error {
   }
 }
 
-/** Jina answers 200 even when the shop's page is gone, with this warning in the body. */
-const DEAD = /Warning: Target URL returned error 4\d\d/;
+/** Jina answers 200 even when the shop's page fails, with this warning and the shop's status in the body. */
+const PAGE_ERROR = /Warning: Target URL returned error ([45]\d\d)/;
+
+function pageErrorKind(status: string): ReadErrorKind {
+  if (status === '404' || status === '410') return 'dead';
+  if (status === '429') return 'rate-limited';
+  return status.startsWith('4') ? 'blocked' : 'unreachable';
+}
 
 /** `/products/<handle>` with an optional locale or collection prefix: Shopify's product JSON is at `<path>.json`. */
 export function shopifyJsonUrl(url: URL): string | undefined {
@@ -78,9 +85,10 @@ export async function readBean(
     if (product) return extractBean(url, { shopify: product });
     throw read.error;
   }
-  if (DEAD.test(read.markdown)) {
+  const failed = PAGE_ERROR.exec(read.markdown)?.[1];
+  if (failed) {
     if (product) return extractBean(url, { shopify: product });
-    throw new ReadError('dead');
+    throw new ReadError(pageErrorKind(failed));
   }
   return extractBean(url, { markdown: read.markdown, shopify: product });
 }

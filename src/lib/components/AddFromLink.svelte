@@ -14,7 +14,7 @@
     validateBean,
   } from '../editor/beans';
   import { trackEdits } from '../editor/open-forms.svelte';
-  import { ReadError, readBean } from '../extract/read';
+  import { ReadError, readBean, type ReadErrorKind } from '../extract/read';
   import BeanFields from './editor/BeanFields.svelte';
   import ConfirmDiscard from './editor/ConfirmDiscard.svelte';
   import { buttonClass, inputClass, labelClass, primaryButtonClass } from './editor/styles';
@@ -107,6 +107,13 @@
 
   const link = $derived(valid ? beanLink(sharedFromBeanForm(form)) : undefined);
 
+  const READ_ERRORS: Record<ReadErrorKind, () => string> = {
+    dead: m.link_dead,
+    blocked: m.link_blocked,
+    'rate-limited': m.link_rate_limited,
+    unreachable: m.link_unreachable,
+  };
+
   async function read(text = input) {
     clearTimeout(typingTimer);
     const url = findSharedUrl(text);
@@ -131,12 +138,7 @@
     } catch (e) {
       if (mine.signal.aborted) return;
       step = 'link';
-      error =
-        e instanceof ReadError && e.kind === 'dead'
-          ? m.link_dead()
-          : e instanceof ReadError && e.kind === 'rate-limited'
-            ? m.link_rate_limited()
-            : m.link_unreachable();
+      error = READ_ERRORS[e instanceof ReadError ? e.kind : 'unreachable']();
     }
   }
 
