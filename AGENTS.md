@@ -12,7 +12,7 @@ Beans Editor is a backend-free, offline-first PWA (Svelte 5 with runes, strict T
 | One check             | `yarn check`, `yarn lint`, `yarn test`; `yarn format` fixes |
 | E2E tests             | `yarn test:e2e`                                             |
 
-Yarn 4 only: never install dependencies with npm.
+Yarn 4 only: never `npm` or `npx` (use `yarn dlx`).
 
 ## Every change
 
