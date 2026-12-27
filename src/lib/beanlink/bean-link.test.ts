@@ -147,6 +147,17 @@ describe('bean links', () => {
     );
     expect(findSharedUrl('no link here', undefined)).toBeUndefined();
   });
+
+  it.each([
+    ['Look (https://shop.example/guji)', 'https://shop.example/guji'],
+    ['Try https://shop.example/guji.', 'https://shop.example/guji'],
+    ['“https://shop.example/guji”, really?', 'https://shop.example/guji'],
+    ['[https://shop.example/guji]!', 'https://shop.example/guji'],
+    ['https://shop.example/guji_(natural)', 'https://shop.example/guji_(natural)'],
+    ['https://shop.example/guji.html?v=1', 'https://shop.example/guji.html?v=1'],
+  ])('leaves out the punctuation around a link: %s', (text, href) => {
+    expect(findSharedUrl(text)?.href).toBe(href);
+  });
 });
 
 describe('looksComplete', () => {

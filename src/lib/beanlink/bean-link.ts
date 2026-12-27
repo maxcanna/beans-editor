@@ -182,13 +182,26 @@ export function nameFromUrl(url: URL): string {
   return words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 }
 
+/** Drops the punctuation of the sentence around a URL: "(https://shop.example/x)." is about `…/x`. */
+function trimPunctuation(url: string): string {
+  const count = (text: string, char: string) => text.split(char).length - 1;
+  for (let end = url; ;) {
+    const last = end.at(-1) ?? '';
+    const open = { ')': '(', ']': '[', '}': '{' }[last];
+    // A bracket opened inside the URL belongs to it.
+    const extra = open ? count(end, last) > count(end, open) : /[.,;:!?…’”»]/.test(last);
+    if (!extra) return end;
+    end = end.slice(0, -1);
+  }
+}
+
 /** Finds the first http(s) URL in what an app shared (Android puts it in `text` more often than `url`). */
 export function findSharedUrl(...fields: (string | null | undefined)[]): URL | undefined {
   for (const field of fields) {
     const match = field?.match(/https?:\/\/[^\s<>"']+/i);
     if (!match) continue;
     try {
-      return new URL(match[0]);
+      return new URL(trimPunctuation(match[0]));
     } catch {
       // Not a URL after all; try the next field.
     }
