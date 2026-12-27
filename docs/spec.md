@@ -16,17 +16,18 @@ A backend-free Progressive Web App (PWA) that edits Beanconqueror backups and ad
 
 **Only the backup zip is supported.** It's the only format that holds everything Beanconqueror stores, so it's the only one that guarantees no data loss. The bean Excel templates and the Excel export are out of scope: they carry a subset of the data, and the export is localized and lossy.
 
-| Format                                                                                           | Read | Write | Beanconqueror import path                           |
-| ------------------------------------------------------------------------------------------------ | ---- | ----- | --------------------------------------------------- |
-| Backup zip (`Beanconqueror.json` + `Beanconqueror_Brews_N.json`, brews split into chunks of 500) | ✓    | ✓     | Settings › Import                                   |
-| Roasted/green bean templates, Excel export (xlsx)                                                | ✗    | ✗     | out of scope (lossy)                                |
-| Full export to a folder                                                                          | ✗    | ✗     | out of scope (it's a folder, so it can't be shared) |
+| Format                                                            | Read | Write | Beanconqueror import path                           |
+| ----------------------------------------------------------------- | ---- | ----- | --------------------------------------------------- |
+| Backup zip (`Beanconqueror.json` + numbered files for long lists) | ✓    | ✓     | Settings › Import                                   |
+| Roasted/green bean templates, Excel export (xlsx)                 | ✗    | ✗     | out of scope (lossy)                                |
+| Full export to a folder                                           | ✗    | ✗     | out of scope (it's a folder, so it can't be shared) |
 
 Rules:
 
 - **The zip round-trips losslessly.** Fields and top-level keys the app doesn't understand (e.g. `SETTINGS`, `VERSION`, future fields) are kept untouched and written back as they were, and so are files in the zip it doesn't know.
 - **A gap in the numbered files** doesn't drop the records after it; the editor says which file is missing.
-- **Brews are re-chunked at 500 on write.** The file names and layout match what the app produces.
+- **Long lists are re-chunked on write**, as the app does it: the first chunk stays in `Beanconqueror.json`, the rest go to `Beanconqueror_Brews_N.json` and `Beanconqueror_Beans_N.json` (500 records each) and `Beanconqueror_Baristamode_N.json` (250).
+- **`Beanconqueror.json`** holds `BEANS`, `BREWS`, `MILL` (grinders), `PREPARATION` (methods), `SETTINGS`, `VERSION` and more. Records have `config.uuid` and `config.unix_timestamp`.
 - **Enums** (roasting type, roast degree, blend) use the app's codes; unknown values are kept, never silently dropped.
 
 ## 2. Features

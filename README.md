@@ -57,7 +57,7 @@ To serve it on your own hostname, add a custom domain in the Cloudflare dashboar
 
 ## Contributing
 
-See [AGENTS.md](AGENTS.md) for architecture, conventions and the definition of done.
+See [AGENTS.md](AGENTS.md) for the commands and the rules every change follows. It links to the details in [docs](docs).
 
 ## License
 
