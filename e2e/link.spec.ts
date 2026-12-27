@@ -399,3 +399,15 @@ test('reads a link shared while offline once the connection is back', async ({ p
   await context.setOffline(false);
   await expect(dialog.getByLabel('Name')).toHaveValue('Colombia Motta');
 });
+
+test('says when the URL dialog fails to load, and loads it on retry', async ({ page }) => {
+  await mockJina(page);
+  const chunk = /assets\/AddFromLink-.*\.js/;
+  await page.route(chunk, (route) => route.abort());
+  await page.goto(`/?shared-link=${encodeURIComponent(PRODUCT)}`);
+  const alert = page.getByRole('alertdialog');
+  await expect(alert).toContainText("couldn't be loaded");
+  await page.unroute(chunk);
+  await alert.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByTestId('add-from-link').getByLabel('Name')).toHaveValue('Colombia Motta');
+});

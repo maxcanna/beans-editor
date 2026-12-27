@@ -4,6 +4,7 @@
   import { onMount } from 'svelte';
   import { m } from '$paraglide/messages';
   import DropZone from './lib/components/DropZone.svelte';
+  import LazyAddFromLink from './lib/components/LazyAddFromLink.svelte';
   import UpdateBanner from './lib/components/UpdateBanner.svelte';
   import { hasOpenEdits } from './lib/editor/open-forms.svelte';
   import { EditorSession } from './lib/editor/session.svelte';
@@ -14,7 +15,6 @@
   const loadBackup = () => import('./lib/formats/backup/backup');
   const loadEditor = () => import('./lib/components/editor/BackupEditor.svelte');
   const loadOutput = () => import('./lib/editor/output');
-  const loadAddFromLink = () => import('./lib/components/AddFromLink.svelte');
 
   let addingFromLink = $state(false);
   /** A product page shared from another app, on its way to Beanconqueror. */
@@ -44,7 +44,8 @@
         };
       else replace();
     } catch (error) {
-      if (backup && error instanceof backup.BackupError && error.notBackup) openError = m.not_a_backup();
+      if (!backup) openError = m.error_load();
+      else if (error instanceof backup.BackupError && error.notBackup) openError = m.not_a_backup();
       else
         openError = m.editor_error_open({ reason: error instanceof Error ? error.message : String(error) });
     }
@@ -183,7 +184,7 @@
         {/key}
       {:catch}
         <p role="alert" class="rounded-2xl border border-danger/40 bg-danger/5 p-5 text-danger">
-          {m.error_read()}
+          {m.error_load()}
         </p>
       {/await}
     {:else}
@@ -274,15 +275,13 @@
 </AlertDialog.Root>
 
 {#if addingFromLink || sharedLink}
-  {#await loadAddFromLink() then { default: AddFromLink }}
-    <AddFromLink
-      url={sharedLink ?? undefined}
-      onclose={() => {
-        addingFromLink = false;
-        sharedLink = null;
-      }}
-    />
-  {/await}
+  <LazyAddFromLink
+    url={sharedLink ?? undefined}
+    onclose={() => {
+      addingFromLink = false;
+      sharedLink = null;
+    }}
+  />
 {/if}
 
 <UpdateBanner />

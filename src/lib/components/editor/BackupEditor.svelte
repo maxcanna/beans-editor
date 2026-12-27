@@ -16,6 +16,7 @@
     replaceRecord,
   } from '../../editor/records';
   import type { EditorSession } from '../../editor/session.svelte';
+  import LazyAddFromLink from '../LazyAddFromLink.svelte';
   import BeanDialog from './BeanDialog.svelte';
   import BeanList from './BeanList.svelte';
   import BrewDialog from './BrewDialog.svelte';
@@ -51,7 +52,6 @@
   let tab = $state<Editable>('BEANS');
   const filters = createFilters();
   let addingFromLink = $state(false);
-  const loadAddFromLink = () => import('../AddFromLink.svelte');
 
   // The tab strip scrolls sideways on a phone: fade its end while there is more to reach.
   let tabList = $state<HTMLElement | null>(null);
@@ -283,14 +283,12 @@
 {/if}
 
 {#if addingFromLink}
-  {#await loadAddFromLink() then { default: AddFromLink }}
-    <AddFromLink
-      {maxRating}
-      onclose={() => (addingFromLink = false)}
-      onadd={(bean) => {
-        session.update((d) => addRecord(d, 'BEANS', bean));
-        addingFromLink = false;
-      }}
-    />
-  {/await}
+  <LazyAddFromLink
+    {maxRating}
+    onclose={() => (addingFromLink = false)}
+    onadd={(bean) => {
+      session.update((d) => addRecord(d, 'BEANS', bean));
+      addingFromLink = false;
+    }}
+  />
 {/if}

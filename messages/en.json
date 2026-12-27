@@ -16,7 +16,7 @@
   "privacy_note": "Files never leave your device.",
   "source_link": "Open source on GitHub",
   "loading": "Loading…",
-  "error_read": "Couldn't read this file.",
+  "error_load": "This part of the app couldn't be loaded. Check your connection and try again. If it keeps failing, reload the page.",
   "update_available": "A new version is available.",
   "update_reload": "Update",
   "offline_ready": "Ready to work offline.",
