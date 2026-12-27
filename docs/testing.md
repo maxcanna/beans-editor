@@ -2,7 +2,6 @@
 
 - **Unit tests** (`yarn test`, Vitest, `src/**/*.test.ts`) cover parsing, writing and state.
 - **E2E tests** (`yarn test:e2e`, Playwright, `e2e/`) cover user flows, on a production build. The projects are `chromium`, `android`, `webkit` and `iphone`. A new screen joins `e2e/accessibility.spec.ts`.
-- **Types** (`yarn check`) covers the app with svelte-check, and the config, the e2e tests and the unit tests with tsc.
 
 ## In a sandbox
 

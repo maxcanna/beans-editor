@@ -32,6 +32,11 @@ yarn build && yarn preview
 | Script          | What it does                                                                                                |
 | --------------- | ----------------------------------------------------------------------------------------------------------- |
 | `yarn validate` | Type check, lint, format check, unit tests, build and bundle-size budget                                    |
+| `yarn check`    | Type check: svelte-check for the app, tsc for the config and the tests                                      |
+| `yarn lint`     | ESLint and format check                                                                                     |
+| `yarn format`   | Fix the formatting                                                                                          |
+| `yarn test`     | Unit tests (Vitest)                                                                                         |
+| `yarn size`     | Check the initial JavaScript against its budget, 100 KB gzipped (after `yarn build`)                        |
 | `yarn test:e2e` | Playwright tests (Chromium and WebKit, desktop + phone emulation), including offline and share-target flows |
 | `yarn deploy`   | Build and deploy to Cloudflare                                                                              |
 
@@ -57,7 +62,7 @@ To serve it on your own hostname, add a custom domain in the Cloudflare dashboar
 
 ## Contributing
 
-See [AGENTS.md](AGENTS.md) for the commands and the rules every change follows. It links to the details in [docs](docs).
+See [AGENTS.md](AGENTS.md) for the rules every change follows. It links to the details in [docs](docs).
 
 ## License
 
