@@ -1,10 +1,11 @@
 <script lang="ts">
   import { Coffee, FolderOpen, Link, Share2, TriangleAlert } from '@lucide/svelte';
-  import { AlertDialog } from 'bits-ui';
   import { onMount } from 'svelte';
   import { m } from '$paraglide/messages';
+  import ConfirmDialog from './lib/components/ConfirmDialog.svelte';
   import DropZone from './lib/components/DropZone.svelte';
   import LazyAddFromLink from './lib/components/LazyAddFromLink.svelte';
+  import { dangerButtonClass, secondaryButtonClass } from './lib/components/editor/styles';
   import UpdateBanner from './lib/components/UpdateBanner.svelte';
   import { hasOpenEdits } from './lib/editor/open-forms.svelte';
   import { EditorSession } from './lib/editor/session.svelte';
@@ -154,12 +155,15 @@
   ];
 
   const banner = 'flex flex-wrap items-center gap-3 rounded-2xl border p-4 text-sm';
-  const bannerButton =
-    'rounded-full border border-border bg-surface px-3 py-1.5 font-medium hover:bg-border/40 focus-visible:outline-2 focus-visible:outline-accent';
 </script>
 
-<div class={['mx-auto flex min-h-dvh flex-col px-4 py-8 sm:px-6', session.data ? 'max-w-6xl' : 'max-w-3xl']}>
-  <header class="mb-10 flex items-center gap-3">
+<div
+  class={[
+    'mx-auto flex min-h-dvh flex-col px-4 py-6 sm:px-6 sm:py-8',
+    session.data ? 'max-w-6xl' : 'max-w-3xl',
+  ]}
+>
+  <header class="mb-6 flex items-center gap-3 sm:mb-8">
     <Coffee class="size-7 text-accent" aria-hidden="true" />
     <h1 class="text-xl font-semibold tracking-tight">{m.app_name()}</h1>
   </header>
@@ -169,10 +173,10 @@
       <div role="alert" class="{banner} border-danger/40 bg-danger/5" data-testid="invalid-draft">
         <TriangleAlert class="size-5 shrink-0 text-danger" aria-hidden="true" />
         <p class="min-w-48 flex-1">{m.draft_invalid()}</p>
-        <button type="button" class={bannerButton} onclick={downloadInvalidDraft}>
+        <button type="button" class={secondaryButtonClass} onclick={downloadInvalidDraft}>
           {m.draft_invalid_download()}
         </button>
-        <button type="button" class={bannerButton} onclick={() => session.discardUnreadable()}>
+        <button type="button" class={secondaryButtonClass} onclick={() => session.discardUnreadable()}>
           {m.draft_invalid_discard()}
         </button>
       </div>
@@ -182,10 +186,10 @@
       <div role="alert" class="{banner} border-danger/40 bg-danger/5" data-testid="draft-conflict">
         <TriangleAlert class="size-5 shrink-0 text-danger" aria-hidden="true" />
         <p class="min-w-48 flex-1">{m.draft_conflict()}</p>
-        <button type="button" class={bannerButton} onclick={() => session.useStored()}>
+        <button type="button" class={secondaryButtonClass} onclick={() => session.useStored()}>
           {m.draft_conflict_load()}
         </button>
-        <button type="button" class={bannerButton} onclick={() => session.keepOpen()}>
+        <button type="button" class={secondaryButtonClass} onclick={() => session.keepOpen()}>
           {m.draft_conflict_keep()}
         </button>
       </div>
@@ -194,7 +198,9 @@
     {#if notice === 'restored'}
       <div role="status" class="{banner} border-border bg-surface">
         <p class="flex-1">{m.draft_restored()}</p>
-        <button type="button" class={bannerButton} onclick={() => (notice = null)}>{m.dismiss()}</button>
+        <button type="button" class={secondaryButtonClass} onclick={() => (notice = null)}>
+          {m.dismiss()}
+        </button>
       </div>
     {/if}
 
@@ -202,12 +208,14 @@
       <div role="alert" class="{banner} border-danger/40 bg-danger/5" data-testid="missing-files">
         <TriangleAlert class="size-5 shrink-0 text-danger" aria-hidden="true" />
         <p class="min-w-48 flex-1">{m.backup_missing_files({ files: missingFiles.join(', ') })}</p>
-        <button type="button" class={bannerButton} onclick={() => (missingFiles = [])}>{m.dismiss()}</button>
+        <button type="button" class={secondaryButtonClass} onclick={() => (missingFiles = [])}>
+          {m.dismiss()}
+        </button>
       </div>
     {/if}
 
     {#if openError}
-      <p role="alert" class="rounded-2xl border border-danger/40 bg-danger/5 p-5 text-danger">
+      <p role="alert" class="rounded-2xl border border-danger/40 bg-danger/5 p-4 text-sm text-danger">
         {openError}
       </p>
     {/if}
@@ -215,7 +223,7 @@
     {#if session.data}
       {#await loadEditor()}
         <div
-          class="h-40 animate-pulse rounded-2xl bg-border/40"
+          class="h-40 animate-pulse rounded-2xl bg-border/40 motion-reduce:animate-none"
           aria-busy="true"
           aria-label={m.loading()}
         ></div>
@@ -224,7 +232,7 @@
           <BackupEditor {session} onclose={closeBackup} />
         {/key}
       {:catch}
-        <p role="alert" class="rounded-2xl border border-danger/40 bg-danger/5 p-5 text-danger">
+        <p role="alert" class="rounded-2xl border border-danger/40 bg-danger/5 p-4 text-sm text-danger">
           {m.error_load()}
         </p>
       {/await}
@@ -236,7 +244,7 @@
       <!-- Only on touch devices, where a URL comes from the share sheet or the clipboard. -->
       <button
         type="button"
-        class="hidden items-center justify-center gap-2 self-center rounded-full border border-border bg-surface px-4 py-2 text-sm font-medium hover:bg-border/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent touch:inline-flex"
+        class="{secondaryButtonClass} self-center mouse:hidden"
         onclick={() => (addingFromLink = true)}
       >
         <Link class="size-4 text-accent" aria-hidden="true" />
@@ -249,9 +257,10 @@
           class="grid gap-3 mouse:sm:grid-cols-2 {shares ? 'touch:sm:grid-cols-3' : 'touch:sm:grid-cols-2'}"
         >
           {#each howto as step (step.title)}
+            <!-- Flat, unlike the record cards: there is nothing to press here. -->
             <li
               class={[
-                'flex-col gap-2 rounded-2xl border border-border bg-surface p-4 shadow-sm',
+                'flex-col gap-2 rounded-2xl border border-border p-4',
                 step.touchOnly ? 'hidden touch:flex' : 'flex',
               ]}
             >
@@ -272,12 +281,7 @@
 
     <p class="mt-auto pt-5 text-center text-xs text-muted">
       {m.privacy_note()}
-      <a
-        href={SOURCE_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        class="ml-1 underline hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
-      >
+      <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer" class="ml-1 underline hover:text-fg">
         {m.source_link()}
       </a>
     </p>
@@ -286,36 +290,21 @@
 
 <svelte:window ondragover={onWindowDragOver} ondrop={onWindowDrop} />
 
-<AlertDialog.Root open={pending !== null} onOpenChange={(open) => !open && (pending = null)}>
-  <AlertDialog.Portal>
-    <!-- Above the record dialogs: a file can be dropped while one is open. -->
-    <AlertDialog.Overlay class="fixed inset-0 z-[60] bg-black/40" />
-    <AlertDialog.Content
-      class="fixed top-1/2 left-1/2 z-[70] flex w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-2xl border border-border bg-surface p-6 shadow-xl"
+{#if pending}
+  {@const { title, body, confirm, run } = pending}
+  <ConfirmDialog {title} {body} cancel={m.replace_cancel()} oncancel={() => (pending = null)}>
+    <button
+      type="button"
+      class={dangerButtonClass}
+      onclick={() => {
+        run();
+        pending = null;
+      }}
     >
-      <AlertDialog.Title class="text-lg font-semibold">{pending?.title ?? ''}</AlertDialog.Title>
-      <AlertDialog.Description class="text-sm text-muted">
-        {pending?.body ?? ''}
-      </AlertDialog.Description>
-      <div class="flex justify-end gap-2">
-        <AlertDialog.Cancel
-          class="rounded-full px-4 py-2 text-sm font-medium hover:bg-border/40 focus-visible:outline-2 focus-visible:outline-accent"
-        >
-          {m.replace_cancel()}
-        </AlertDialog.Cancel>
-        <AlertDialog.Action
-          class="rounded-full bg-danger px-4 py-2 text-sm font-medium text-accent-fg hover:bg-danger/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          onclick={() => {
-            pending?.run();
-            pending = null;
-          }}
-        >
-          {pending?.confirm ?? ''}
-        </AlertDialog.Action>
-      </div>
-    </AlertDialog.Content>
-  </AlertDialog.Portal>
-</AlertDialog.Root>
+      {confirm}
+    </button>
+  </ConfirmDialog>
+{/if}
 
 {#if addingFromLink || sharedLink}
   <LazyAddFromLink

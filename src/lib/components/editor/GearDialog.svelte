@@ -6,7 +6,15 @@
   import { ERROR_LABELS } from '../../editor/labels';
   import ConfirmDelete from './ConfirmDelete.svelte';
   import SheetDialog from './SheetDialog.svelte';
-  import { buttonClass, inputClass, labelClass } from './styles';
+  import {
+    dangerGhostButtonClass,
+    ghostButtonClass,
+    hintClass,
+    iconOnPhoneClass,
+    inputClass,
+    labelClass,
+    textareaClass,
+  } from './styles';
 
   interface Props {
     kind: GearKey;
@@ -65,11 +73,11 @@
       aria-invalid={nameError ? 'true' : undefined}
       aria-describedby={nameError ? 'err-gear-name' : undefined}
     />
-    {#if nameError}<span id="err-gear-name" class="text-xs font-normal text-danger">{nameError}</span>{/if}
+    {#if nameError}<span id="err-gear-name" class="{hintClass} text-danger">{nameError}</span>{/if}
   </label>
   <label class={labelClass}>
     {m.gear_note()}
-    <textarea class="{inputClass} min-h-20" bind:value={form.note}></textarea>
+    <textarea class={textareaClass} bind:value={form.note}></textarea>
   </label>
   {#if confirmingDelete}
     <ConfirmDelete
@@ -84,13 +92,13 @@
   {#snippet footer()}
     <button
       type="button"
-      class="{buttonClass} text-danger hover:bg-danger/10"
+      class="{dangerGhostButtonClass} {iconOnPhoneClass}"
       onclick={() => (confirmingDelete = true)}
     >
       <Trash2 class="size-4" aria-hidden="true" />
       <span class="max-sm:sr-only">{m.bean_delete()}</span>
     </button>
-    <button type="button" class="{buttonClass} hover:bg-border/40" onclick={toggleArchived}>
+    <button type="button" class="{ghostButtonClass} {iconOnPhoneClass}" onclick={toggleArchived}>
       {#if form.finished}
         <ArchiveRestore class="size-4" aria-hidden="true" />
         <span class="max-sm:sr-only">{m.bean_unarchive()}</span>

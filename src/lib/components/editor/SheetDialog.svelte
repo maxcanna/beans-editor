@@ -5,6 +5,16 @@
   import { m } from '$paraglide/messages';
   import { trackEdits } from '../../editor/open-forms.svelte';
   import ConfirmDiscard from './ConfirmDiscard.svelte';
+  import {
+    ghostButtonClass,
+    iconButtonClass,
+    overlayClass,
+    primaryButtonClass,
+    sheetBodyClass,
+    sheetClass,
+    sheetFooterClass,
+    sheetHeaderClass,
+  } from './styles';
 
   interface Props {
     title: string;
@@ -46,25 +56,22 @@
 <!-- A bottom sheet on phones, a centred dialog on larger screens; mounted only while open. -->
 <Dialog.Root open onOpenChange={(open) => !open && onclose()}>
   <Dialog.Portal>
-    <Dialog.Overlay class="fixed inset-0 z-40 bg-black/40" />
+    <Dialog.Overlay class={overlayClass} />
     <Dialog.Content
-      class="fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col rounded-t-2xl border border-border bg-surface shadow-xl sm:inset-auto sm:top-1/2 sm:left-1/2 sm:max-h-[88dvh] sm:w-[min(40rem,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl"
+      class={sheetClass}
       data-testid={testid}
       onEscapeKeydown={guardClose}
       onInteractOutside={guardClose}
     >
-      <div class="flex items-center gap-3 border-b border-border px-5 py-4">
+      <div class={sheetHeaderClass}>
         <Dialog.Title class="flex-1 text-lg font-semibold">{title}</Dialog.Title>
-        <Dialog.Close
-          class="rounded-full p-1.5 text-muted hover:bg-border/50 focus-visible:outline-2 focus-visible:outline-accent"
-          aria-label={m.bean_cancel()}
-        >
+        <Dialog.Close class={iconButtonClass} aria-label={m.bean_cancel()}>
           <X class="size-5" aria-hidden="true" />
         </Dialog.Close>
       </div>
       <form
         id={formId}
-        class="flex-1 space-y-6 overflow-y-auto px-5 py-5"
+        class="{sheetBodyClass} gap-6"
         novalidate
         onsubmit={(event) => {
           event.preventDefault();
@@ -73,18 +80,12 @@
       >
         {@render children()}
       </form>
-      <footer class="flex items-center gap-1 border-t border-border px-3 py-3 sm:gap-2 sm:px-5 sm:py-4">
+      <footer class={sheetFooterClass}>
         {@render footer()}
-        <Dialog.Close
-          class="inline-flex items-center justify-center rounded-full px-4 py-2 text-sm font-medium hover:bg-border/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        >
+        <Dialog.Close class={ghostButtonClass}>
           {m.bean_cancel()}
         </Dialog.Close>
-        <button
-          type="submit"
-          form={formId}
-          class="inline-flex items-center justify-center rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-fg hover:bg-accent/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        >
+        <button type="submit" form={formId} class={primaryButtonClass}>
           {m.bean_save()}
         </button>
       </footer>

@@ -18,7 +18,7 @@
 <button
   type="button"
   class={[
-    'inline-flex items-center gap-1 uppercase hover:text-fg focus-visible:outline-2 focus-visible:outline-accent',
+    'inline-flex items-center gap-1 py-1.5 hover:text-fg',
     end && 'flex-row-reverse',
     direction && 'text-fg',
   ]}
@@ -30,6 +30,6 @@
   {:else if direction === 'desc'}
     <ArrowDown class="size-3.5" aria-hidden="true" />
   {:else}
-    <ArrowUpDown class="size-3.5 opacity-40" aria-hidden="true" />
+    <ArrowUpDown class="size-3.5 opacity-60" aria-hidden="true" />
   {/if}
 </button>

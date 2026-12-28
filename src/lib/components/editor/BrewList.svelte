@@ -10,7 +10,15 @@
     type BrewSortKey,
   } from '../../editor/brews';
   import { nextSort, type Sort } from '../../editor/sort';
-  import { searchClass, inputClass, labelClass } from './styles';
+  import {
+    emptyClass,
+    ghostButtonClass,
+    inputClass,
+    labelClass,
+    recordCardClass,
+    searchClass,
+    secondaryButtonClass,
+  } from './styles';
   import ShowToggles from './ShowToggles.svelte';
   import StateBadges from './StateBadges.svelte';
   import SortButton from './SortButton.svelte';
@@ -109,7 +117,7 @@
     </label>
     <button
       type="button"
-      class="inline-flex shrink-0 items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-medium hover:bg-border/40 focus-visible:outline-2 focus-visible:outline-accent sm:hidden"
+      class="{secondaryButtonClass} sm:hidden"
       aria-expanded={filtersOpen}
       aria-controls="brew-filters"
       onclick={() => (filtersOpen = !filtersOpen)}
@@ -120,7 +128,7 @@
   </div>
   <div id="brew-filters" class="{filtersOpen ? 'grid' : 'hidden'} grid-cols-2 gap-3 sm:flex sm:flex-wrap">
     <!-- As tall as the date inputs, so the toggles line up with them on wide screens. -->
-    <div class="col-span-2 flex flex-wrap items-center gap-x-6 gap-y-3 sm:h-[38px] sm:self-end">
+    <div class="col-span-2 flex flex-wrap items-center gap-x-6 gap-y-3 sm:h-10 sm:self-end">
       <ShowToggles bind:showArchived={filter.showArchived} bind:showFrozen={filter.showFrozen} />
     </div>
     <label class="{labelClass} sm:w-44">
@@ -144,14 +152,14 @@
     {/each}
   </div>
 
-  <div class="flex items-center gap-3 text-sm text-muted">
+  <div class="flex min-h-10 items-center gap-2 text-sm text-muted">
     <p aria-live="polite" data-testid="brews-count">
       {m.brews_shown({ shown: shown.length, total: brews.length })}
     </p>
     {#if filtered}
       <button
         type="button"
-        class="rounded-full px-3 py-1 font-medium text-fg hover:bg-border/40 focus-visible:outline-2 focus-visible:outline-accent"
+        class="{ghostButtonClass} text-fg"
         onclick={() => Object.assign(filter, emptyBrewFilter())}
       >
         {m.brews_filter_clear()}
@@ -163,7 +171,7 @@
   </div>
 
   {#if shown.length === 0}
-    <p class="rounded-2xl border border-dashed border-border p-8 text-center text-muted">
+    <p class={emptyClass}>
       {brews.length === 0 ? m.brews_empty() : m.brews_no_match()}
     </p>
   {:else if layout.view === 'cards'}
@@ -179,11 +187,7 @@
         {#snippet row(brew, index)}
           {@const rating = value(brew, 'rating')}
           <div class={['h-full pb-3', columns > 1 && index % columns !== columns - 1 && 'pr-3']}>
-            <button
-              type="button"
-              class="flex h-full w-full flex-col gap-1 rounded-2xl border border-border bg-surface p-4 text-left shadow-sm hover:border-accent/60 focus-visible:outline-2 focus-visible:outline-accent"
-              onclick={() => onopen(brew.config.uuid)}
-            >
+            <button type="button" class={recordCardClass} onclick={() => onopen(brew.config.uuid)}>
               <span class="flex items-center gap-2">
                 <span class="truncate font-semibold">{name(value(brew, 'bean')) || m.brews_none()}</span>
                 <StateBadges {...badges(brew)} />
@@ -229,7 +233,7 @@
                   scope="col"
                   aria-sort={ariaSort(c.key)}
                   class={[
-                    'sticky top-0 z-10 border-b border-border bg-surface px-4 py-3 font-medium',
+                    'sticky top-0 z-10 border-b border-border bg-surface px-4 py-2 font-medium',
                     c.end && 'text-right',
                   ]}
                 >
@@ -249,7 +253,7 @@
           <th scope="row" class="truncate px-4 py-2 font-medium">
             <button
               type="button"
-              class="max-w-full truncate text-left hover:underline focus-visible:outline-2 focus-visible:outline-accent"
+              class="-my-2 max-w-full truncate py-3 text-left hover:underline"
               onclick={() => onopen(brew.config.uuid)}
             >
               {when(brew)}

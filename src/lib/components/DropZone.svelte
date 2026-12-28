@@ -1,6 +1,7 @@
 <script lang="ts">
   import { FileUp } from '@lucide/svelte';
   import { m } from '$paraglide/messages';
+  import { primaryButtonClass } from './editor/styles';
 
   interface Props {
     onfile: (file: File) => void;
@@ -20,8 +21,8 @@
   role="region"
   aria-label={m.open_file()}
   class={[
-    'flex flex-col items-center gap-4 rounded-2xl border-2 border-dashed px-6 py-14 text-center transition-colors',
-    dragging ? 'border-accent bg-accent/5' : 'border-border',
+    'flex flex-col items-center gap-4 rounded-2xl border-2 border-dashed px-6 py-14 text-center motion-safe:transition-colors',
+    dragging ? 'border-accent bg-accent/5' : 'border-field',
   ]}
   ondragover={(e) => {
     e.preventDefault();
@@ -40,11 +41,7 @@
   }}
 >
   <FileUp class="size-10 text-muted" aria-hidden="true" />
-  <button
-    type="button"
-    class="rounded-full bg-accent px-6 py-2.5 font-medium text-accent-fg shadow-sm hover:bg-accent/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-    onclick={() => input.click()}
-  >
+  <button type="button" class="{primaryButtonClass} px-6" onclick={() => input.click()}>
     {m.open_file()}
   </button>
   <p class="text-sm text-balance text-muted">{m.drop_hint()}</p>

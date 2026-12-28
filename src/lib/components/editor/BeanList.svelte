@@ -5,7 +5,15 @@
   import { filterBeans, isFrozen, localDay, sortBeans, type BeanSortKey } from '../../editor/beans';
   import { label, ROAST_LABELS, ROASTING_TYPE_LABELS } from '../../editor/labels';
   import { nextSort, type Sort } from '../../editor/sort';
-  import { inputClass, labelClass, searchClass } from './styles';
+  import {
+    emptyClass,
+    ghostButtonClass,
+    inputClass,
+    labelClass,
+    recordCardClass,
+    searchClass,
+    secondaryButtonClass,
+  } from './styles';
   import MetaList from './MetaList.svelte';
   import SortButton from './SortButton.svelte';
   import ViewToggle from './ViewToggle.svelte';
@@ -53,7 +61,7 @@
     { key: 'name', label: m.bean_name, width: '' },
     { key: 'roaster', label: m.bean_roaster, width: '10rem' },
     { key: 'bean_roasting_type', label: m.bean_roasting_type, width: '8rem' },
-    { key: 'weight', label: m.bean_weight, width: '6rem', end: true },
+    { key: 'weight', label: m.bean_weight, width: '7.5rem', end: true },
     { key: 'rating', label: m.bean_rating_short, width: '6rem', end: true },
   ];
 
@@ -74,8 +82,6 @@
     return local ? new Date(`${local}T00:00`).toLocaleDateString() : '';
   };
   const archived = (bean: BackupRecord) => (bean as Record<string, unknown>)['finished'] === true;
-  const toggle =
-    'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-accent';
 </script>
 
 <section aria-label={m.beans_title()} class="flex flex-col gap-4">
@@ -90,7 +96,7 @@
     </label>
     <button
       type="button"
-      class="{toggle} shrink-0 border border-border sm:hidden"
+      class="{secondaryButtonClass} sm:hidden"
       aria-expanded={filtersOpen}
       aria-controls="bean-filters"
       onclick={() => (filtersOpen = !filtersOpen)}
@@ -105,7 +111,7 @@
     class="{filtersOpen ? 'grid' : 'hidden'} grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap"
   >
     <!-- As tall as the date inputs, so the toggles line up with them on wide screens. -->
-    <div class="col-span-2 flex flex-wrap items-center gap-x-6 gap-y-3 sm:h-[38px]">
+    <div class="col-span-2 flex flex-wrap items-center gap-x-6 gap-y-3 sm:h-10">
       <ShowToggles bind:showArchived={filters.showArchived} bind:showFrozen={filters.showFrozen} />
     </div>
     <label class="{labelClass} sm:w-44">
@@ -126,16 +132,12 @@
     </label>
   </div>
 
-  <div class="flex items-center gap-3 text-sm text-muted">
+  <div class="flex min-h-10 items-center gap-2 text-sm text-muted">
     <p aria-live="polite" data-testid="beans-count">
       {m.beans_shown({ shown: shown.length, total: beans.length })}
     </p>
     {#if filtered}
-      <button
-        type="button"
-        class="rounded-full px-3 py-1 font-medium text-fg hover:bg-border/40 focus-visible:outline-2 focus-visible:outline-accent"
-        onclick={clearFilters}
-      >
+      <button type="button" class="{ghostButtonClass} text-fg" onclick={clearFilters}>
         {m.beans_filter_clear()}
       </button>
     {/if}
@@ -145,7 +147,7 @@
   </div>
 
   {#if shown.length === 0}
-    <p class="rounded-2xl border border-dashed border-border p-8 text-center text-muted">
+    <p class={emptyClass}>
       {beans.length === 0 ? m.beans_empty() : m.beans_no_match()}
     </p>
   {:else if layout.view === 'cards'}
@@ -153,11 +155,7 @@
       {#each shown as bean (bean.config.uuid)}
         <!-- Off-screen cards skip layout and paint, which keeps a long list cheap without fixing the cards' height. -->
         <li class="[contain-intrinsic-size:auto_7rem] [content-visibility:auto]">
-          <button
-            type="button"
-            class="flex h-full w-full flex-col gap-1 rounded-2xl border border-border bg-surface p-4 text-left shadow-sm hover:border-accent/60 focus-visible:outline-2 focus-visible:outline-accent"
-            onclick={() => onopen(bean.config.uuid)}
-          >
+          <button type="button" class={recordCardClass} onclick={() => onopen(bean.config.uuid)}>
             <span class="flex items-start gap-2">
               <span class="flex-1 font-semibold">{text(bean, 'name')}</span>
               <StateBadges archived={archived(bean)} frozen={isFrozen(bean)} />
@@ -199,7 +197,7 @@
                   scope="col"
                   aria-sort={ariaSort(c.key)}
                   class={[
-                    'sticky top-0 z-10 border-b border-border bg-surface px-4 py-3 font-medium',
+                    'sticky top-0 z-10 border-b border-border bg-surface px-4 py-2 font-medium',
                     c.end && 'text-right',
                   ]}
                 >
@@ -221,7 +219,7 @@
             <span class="flex items-center gap-2">
               <button
                 type="button"
-                class="min-w-0 truncate text-left hover:underline focus-visible:outline-2 focus-visible:outline-accent"
+                class="-my-2 min-w-0 truncate py-3 text-left hover:underline"
                 onclick={() => onopen(bean.config.uuid)}
               >
                 {text(bean, 'name')}
