@@ -2,9 +2,9 @@
   import { m } from '$paraglide/messages';
   import { pwa } from '../pwa/update.svelte';
 
-  const card = 'pointer-events-auto flex items-center gap-3 rounded-xl bg-fg px-4 py-3 text-bg shadow-lg';
+  const card = 'pointer-events-auto flex items-center gap-2 rounded-2xl bg-fg px-4 py-3 text-bg shadow-lg';
   const button =
-    'rounded-lg px-3 py-1.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-accent';
+    'inline-flex min-h-10 items-center rounded-full px-4 text-sm font-medium focus-visible:outline-current touch:min-h-11';
 </script>
 
 <!-- The live region stays mounted so a screen reader announces what appears in it. -->

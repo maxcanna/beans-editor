@@ -20,7 +20,14 @@
     ROASTING_TYPE_LABELS,
     WARNING_LABELS,
   } from '../../editor/labels';
-  import { buttonClass, inputClass, labelClass } from './styles';
+  import {
+    hintClass,
+    iconButtonClass,
+    inputClass,
+    labelClass,
+    secondaryButtonClass,
+    textareaClass,
+  } from './styles';
 
   interface Props {
     form: BeanForm;
@@ -56,13 +63,13 @@
 </script>
 
 {#snippet error(message: string | undefined, id: string)}
-  {#if message}<span {id} class="text-xs font-normal text-danger">{message}</span>{/if}
+  {#if message}<span {id} class="{hintClass} text-danger">{message}</span>{/if}
 {/snippet}
 
 <!-- Something to look at, not an error: the bean can be saved like this. -->
 {#snippet warning(key: keyof typeof warnings)}
   {#if warnings[key]}
-    <span id="warn-{key}" class="flex items-center gap-1 text-xs font-normal text-muted">
+    <span id="warn-{key}" class="{hintClass} flex items-center gap-1 text-muted">
       <TriangleAlert class="size-3.5 shrink-0" aria-hidden="true" />
       {WARNING_LABELS[warnings[key]]()}
     </span>
@@ -72,7 +79,7 @@
 <!-- A link carries whole numbers only (BeanProto's uint fields), so say so rather than round without a word. -->
 {#snippet rounded(value: number | null)}
   {#if mode === 'share' && value !== null && value > 0 && !Number.isInteger(value)}
-    <span class="text-xs font-normal text-muted">{m.link_rounded({ value: Math.round(value) })}</span>
+    <span class="{hintClass} text-muted">{m.link_rounded({ value: Math.round(value) })}</span>
   {/if}
 {/snippet}
 
@@ -200,8 +207,8 @@
     {m.bean_ean()}
     <input class={inputClass} bind:value={form.ean_article_number} />
   </label>
-  <label class="flex items-center gap-2 text-sm font-medium">
-    <input type="checkbox" class="size-4 accent-accent" bind:checked={form.decaffeinated} />
+  <label class="flex min-h-10 items-center gap-2 text-sm font-medium sm:self-end touch:min-h-11">
+    <input type="checkbox" class="size-4 touch:size-5" bind:checked={form.decaffeinated} />
     {m.bean_decaffeinated()}
   </label>
 </div>
@@ -267,7 +274,7 @@
     </label>
     <label class="{labelClass} sm:col-span-2">
       {m.bean_frozen_note()}
-      <textarea class="{inputClass} min-h-16" bind:value={form.frozenNote}></textarea>
+      <textarea class={textareaClass} bind:value={form.frozenNote}></textarea>
     </label>
   </fieldset>
 {/if}
@@ -281,14 +288,14 @@
         <h3 class="text-sm font-medium">{m.bean_origin_n({ n: i + 1 })}</h3>
         <button
           type="button"
-          class="rounded-full p-1 text-muted hover:bg-border/50 focus-visible:outline-2 focus-visible:outline-accent"
+          class="{iconButtonClass} -my-2 -mr-2"
           aria-label={m.bean_origin_remove({ n: i + 1 })}
           onclick={() => form.bean_information.splice(i, 1)}
         >
           <X class="size-4" aria-hidden="true" />
         </button>
       </div>
-      <div class="grid gap-3 sm:grid-cols-3">
+      <div class="grid gap-4 sm:grid-cols-3">
         {#each ORIGIN_FIELDS as field (field.key)}
           <label class={labelClass}>
             {field.label()}
@@ -332,7 +339,7 @@
   {/each}
   <button
     type="button"
-    class="{buttonClass} border border-border hover:bg-border/40"
+    class={secondaryButtonClass}
     onclick={() => form.bean_information.push(emptyOrigin())}
   >
     <Plus class="size-4" aria-hidden="true" />
@@ -342,5 +349,5 @@
 
 <label class={labelClass}>
   {m.bean_note()}
-  <textarea class="{inputClass} min-h-20" bind:value={form.note}></textarea>
+  <textarea class={textareaClass} bind:value={form.note}></textarea>
 </label>

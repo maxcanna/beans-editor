@@ -17,7 +17,18 @@
   import { ReadError, readBean, type ReadErrorKind } from '../extract/read';
   import BeanFields from './editor/BeanFields.svelte';
   import ConfirmDiscard from './editor/ConfirmDiscard.svelte';
-  import { buttonClass, inputClass, labelClass, primaryButtonClass } from './editor/styles';
+  import {
+    ghostButtonClass,
+    iconButtonClass,
+    inputClass,
+    labelClass,
+    overlayClass,
+    primaryButtonClass,
+    sheetBodyClass,
+    sheetClass,
+    sheetFooterClass,
+    sheetHeaderClass,
+  } from './editor/styles';
 
   interface Props {
     onclose: () => void;
@@ -201,26 +212,23 @@
 
 <Dialog.Root open onOpenChange={(open) => !open && leave()}>
   <Dialog.Portal>
-    <Dialog.Overlay class="fixed inset-0 z-40 bg-black/40" />
+    <Dialog.Overlay class={overlayClass} />
     <Dialog.Content
-      class="fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col rounded-t-2xl border border-border bg-surface shadow-xl sm:inset-auto sm:top-1/2 sm:left-1/2 sm:max-h-[88dvh] sm:w-[min(40rem,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl"
+      class={sheetClass}
       data-testid="add-from-link"
       onEscapeKeydown={guardClose}
       onInteractOutside={guardClose}
     >
-      <div class="flex items-center gap-3 border-b border-border px-5 py-4">
+      <div class={sheetHeaderClass}>
         <Dialog.Title class="flex-1 text-lg font-semibold">{m.link_title()}</Dialog.Title>
-        <Dialog.Close
-          class="rounded-full p-1.5 text-muted hover:bg-border/50 focus-visible:outline-2 focus-visible:outline-accent"
-          aria-label={m.bean_cancel()}
-        >
+        <Dialog.Close class={iconButtonClass} aria-label={m.bean_cancel()}>
           <X class="size-5" aria-hidden="true" />
         </Dialog.Close>
       </div>
 
       {#if step !== 'review'}
         <form
-          class="flex-1 space-y-4 overflow-y-auto px-5 py-5"
+          class="{sheetBodyClass} gap-4"
           novalidate
           onsubmit={(event) => {
             event.preventDefault();
@@ -281,10 +289,8 @@
             </p>
           {/if}
         </form>
-        <footer
-          class="flex flex-wrap items-center justify-end gap-2 border-t border-border px-3 py-3 sm:px-5 sm:py-4"
-        >
-          <button type="button" class="{buttonClass} hover:bg-border/40" onclick={fillByHand}>
+        <footer class="{sheetFooterClass} flex-wrap justify-end">
+          <button type="button" class={ghostButtonClass} onclick={fillByHand}>
             {step === 'reading' ? m.link_skip() : m.link_by_hand()}
           </button>
           {#if error && online && step === 'link' && findSharedUrl(input)}
@@ -297,7 +303,7 @@
       {:else}
         <form
           bind:this={formElement}
-          class="flex-1 space-y-6 overflow-y-auto px-5 py-5"
+          class="{sheetBodyClass} gap-6"
           novalidate
           onsubmit={(e) => e.preventDefault()}
         >
@@ -307,9 +313,7 @@
           </Dialog.Description>
           <BeanFields bind:form {mode} errors={shown} {maxRating} />
         </form>
-        <footer
-          class="flex flex-wrap items-center justify-end gap-2 border-t border-border px-3 py-3 sm:px-5 sm:py-4"
-        >
+        <footer class="{sheetFooterClass} flex-wrap justify-end">
           <p role="status" class={['basis-full text-sm', !opening && 'hidden']} data-testid="open-status">
             {#if opening === 'waiting'}
               <span class="inline-flex items-center gap-2 text-muted">
@@ -328,7 +332,7 @@
               </span>
             {/if}
           </p>
-          <button type="button" class="{buttonClass} hover:bg-border/40" onclick={back}>
+          <button type="button" class={ghostButtonClass} onclick={back}>
             {m.link_back()}
           </button>
           {#if onadd}

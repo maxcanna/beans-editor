@@ -25,6 +25,7 @@
   import GearDialog from './GearDialog.svelte';
   import GearList from './GearList.svelte';
   import { Badge } from '../ui/badge';
+  import { iconButtonClass, iconOnPhoneClass, primaryButtonClass, secondaryButtonClass } from './styles';
   import { createFilters } from '../../editor/filters.svelte';
 
   interface Props {
@@ -66,6 +67,12 @@
     const observer = new ResizeObserver(measureTabs);
     observer.observe(tabList);
     return () => observer.disconnect();
+  });
+
+  // Moving to a section with the keyboard or a tap brings its whole tab into view.
+  $effect(() => {
+    void tab;
+    tabList?.querySelector('[data-state=active]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   });
 
   const options = (key: 'BEANS' | 'MILL' | 'PREPARATION') =>
@@ -115,9 +122,6 @@
     // A dismissed save picker must not clear the unsaved flag.
     if (await download(bytes(), outputName(session.fileName))) session.markSaved();
   }
-
-  const action =
-    'inline-flex items-center gap-2 rounded-full px-4 py-2 max-sm:p-2.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 </script>
 
 <div class="flex flex-col gap-6" data-testid="backup-editor">
@@ -125,7 +129,7 @@
     <div class="flex shrink-0 items-center gap-2">
       <button
         type="button"
-        class="{action} border border-border hover:bg-border/40"
+        class="{secondaryButtonClass} {iconOnPhoneClass}"
         onclick={() => (addingFromLink = true)}
       >
         <Link class="size-4" aria-hidden="true" />
@@ -133,7 +137,7 @@
       </button>
       <button
         type="button"
-        class="{action} bg-accent text-accent-fg hover:bg-accent/90"
+        class="{primaryButtonClass} {iconOnPhoneClass}"
         onclick={() => (editing = { key: 'BEANS', record: newBean(), isNew: true })}
       >
         <Plus class="size-4" aria-hidden="true" />
@@ -155,20 +159,11 @@
         {/if}
       </div>
       <div class="flex shrink-0 items-center gap-1 sm:gap-2">
-        <button
-          type="button"
-          class="{action} border border-border hover:bg-border/40"
-          onclick={downloadBackup}
-        >
+        <button type="button" class="{secondaryButtonClass} {iconOnPhoneClass}" onclick={downloadBackup}>
           <Download class="size-4" aria-hidden="true" />
           <span class="max-sm:sr-only">{m.editor_download()}</span>
         </button>
-        <button
-          type="button"
-          class="rounded-full p-2 text-muted hover:bg-border/50 focus-visible:outline-2 focus-visible:outline-accent"
-          aria-label={m.editor_close()}
-          onclick={onclose}
-        >
+        <button type="button" class={iconButtonClass} aria-label={m.editor_close()} onclick={onclose}>
           <X class="size-5" aria-hidden="true" />
         </button>
       </div>
@@ -188,7 +183,7 @@
       {#each TABS as t (t.key)}
         <Tabs.Trigger
           value={t.key}
-          class="group/tab inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-1.5 font-medium text-muted focus-visible:outline-2 focus-visible:outline-accent data-[state=active]:bg-accent data-[state=active]:text-accent-fg"
+          class="group/tab inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-1.5 font-medium text-muted hover:text-fg data-[state=active]:bg-accent data-[state=active]:text-accent-fg motion-safe:transition-colors"
         >
           {t.label()}
           <Badge>{records(data, t.key).length}</Badge>

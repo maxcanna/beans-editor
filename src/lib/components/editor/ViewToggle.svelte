@@ -1,6 +1,7 @@
 <script lang="ts">
   import { LayoutGrid, Table } from '@lucide/svelte';
   import { m } from '$paraglide/messages';
+  import { segmentClass, segmentsClass } from './styles';
   import type { View } from './view.svelte';
 
   interface Props {
@@ -9,15 +10,12 @@
   }
 
   let { view, onchange }: Props = $props();
-
-  const toggle =
-    'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-accent';
 </script>
 
-<div role="group" aria-label={m.view_label()} class="flex rounded-full border border-border p-0.5">
+<div role="group" aria-label={m.view_label()} class={segmentsClass}>
   <button
     type="button"
-    class={[toggle, view === 'cards' ? 'bg-border/60 font-medium' : 'text-muted']}
+    class="{segmentClass} px-3"
     aria-pressed={view === 'cards'}
     onclick={() => onchange('cards')}
   >
@@ -26,7 +24,7 @@
   </button>
   <button
     type="button"
-    class={[toggle, view === 'grid' ? 'bg-border/60 font-medium' : 'text-muted']}
+    class="{segmentClass} px-3"
     aria-pressed={view === 'grid'}
     onclick={() => onchange('grid')}
   >

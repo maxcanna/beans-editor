@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ToggleGroup } from 'bits-ui';
   import type { HTMLAttributes } from 'svelte/elements';
+  import { segmentsClass } from '../../editor/styles';
 
   // Always the multiple (independent on/off buttons) flavour; the value is the list of pressed items.
   interface Props extends Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'id'> {
@@ -16,6 +17,6 @@
   type="multiple"
   bind:value
   data-slot="toggle-group"
-  class="flex rounded-full border border-border p-0.5 {className}"
+  class="{segmentsClass} {className}"
   {...rest}
 />

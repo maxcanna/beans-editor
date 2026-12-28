@@ -6,7 +6,14 @@
   import { ERROR_LABELS } from '../../editor/labels';
   import ConfirmDelete from './ConfirmDelete.svelte';
   import SheetDialog from './SheetDialog.svelte';
-  import { buttonClass, inputClass, labelClass } from './styles';
+  import {
+    dangerGhostButtonClass,
+    hintClass,
+    iconOnPhoneClass,
+    inputClass,
+    labelClass,
+    textareaClass,
+  } from './styles';
 
   interface Option {
     uuid: string;
@@ -90,7 +97,7 @@
         aria-invalid={shown.when ? 'true' : undefined}
         aria-describedby={shown.when ? 'err-brew-when' : undefined}
       />
-      {#if shown.when}<span id="err-brew-when" class="text-xs font-normal text-danger">
+      {#if shown.when}<span id="err-brew-when" class="{hintClass} text-danger">
           {ERROR_LABELS[shown.when]()}
         </span>{/if}
     </label>
@@ -129,7 +136,7 @@
           aria-describedby={error ? `err-brew-${field.key}` : undefined}
         />
         {#if error}
-          <span id="err-brew-{field.key}" class="text-xs font-normal text-danger">
+          <span id="err-brew-{field.key}" class="{hintClass} text-danger">
             {ERROR_LABELS[error]()}
           </span>
         {/if}
@@ -137,7 +144,7 @@
     {/each}
     <label class="{labelClass} sm:col-span-2">
       {m.brew_note()}
-      <textarea class="{inputClass} min-h-20" bind:value={form.note}></textarea>
+      <textarea class={textareaClass} bind:value={form.note}></textarea>
     </label>
   </div>
   {#if confirmingDelete}
@@ -147,7 +154,7 @@
   {#snippet footer()}
     <button
       type="button"
-      class="{buttonClass} text-danger hover:bg-danger/10"
+      class="{dangerGhostButtonClass} {iconOnPhoneClass}"
       onclick={() => (confirmingDelete = true)}
     >
       <Trash2 class="size-4" aria-hidden="true" />

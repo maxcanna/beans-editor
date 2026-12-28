@@ -8,7 +8,18 @@
   import BeanFields from './BeanFields.svelte';
   import ConfirmDelete from './ConfirmDelete.svelte';
   import ConfirmDiscard from './ConfirmDiscard.svelte';
-  import { buttonClass as button } from './styles';
+  import {
+    dangerGhostButtonClass,
+    ghostButtonClass,
+    iconButtonClass,
+    iconOnPhoneClass,
+    overlayClass,
+    primaryButtonClass,
+    sheetBodyClass,
+    sheetClass,
+    sheetFooterClass,
+    sheetHeaderClass,
+  } from './styles';
 
   interface Props {
     bean: BackupRecord;
@@ -64,21 +75,18 @@
 
 <Dialog.Root open onOpenChange={(open) => !open && onclose()}>
   <Dialog.Portal>
-    <Dialog.Overlay class="fixed inset-0 z-40 bg-black/40" />
+    <Dialog.Overlay class={overlayClass} />
     <Dialog.Content
-      class="fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col rounded-t-2xl border border-border bg-surface shadow-xl sm:inset-auto sm:top-1/2 sm:left-1/2 sm:max-h-[88dvh] sm:w-[min(40rem,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl"
+      class={sheetClass}
       data-testid="bean-dialog"
       onEscapeKeydown={guardClose}
       onInteractOutside={guardClose}
     >
-      <div class="flex items-center gap-3 border-b border-border px-5 py-4">
+      <div class={sheetHeaderClass}>
         <Dialog.Title class="flex-1 text-lg font-semibold">
           {isNew ? m.bean_new_title() : m.bean_edit_title()}
         </Dialog.Title>
-        <Dialog.Close
-          class="rounded-full p-1.5 text-muted hover:bg-border/50 focus-visible:outline-2 focus-visible:outline-accent"
-          aria-label={m.bean_cancel()}
-        >
+        <Dialog.Close class={iconButtonClass} aria-label={m.bean_cancel()}>
           <X class="size-5" aria-hidden="true" />
         </Dialog.Close>
       </div>
@@ -86,7 +94,7 @@
       <form
         bind:this={formElement}
         id="bean-form"
-        class="flex-1 space-y-6 overflow-y-auto px-5 py-5"
+        class="{sheetBodyClass} gap-6"
         novalidate
         onsubmit={(event) => {
           event.preventDefault();
@@ -96,17 +104,17 @@
         <BeanFields bind:form mode="backup" errors={shown} {maxRating} />
       </form>
 
-      <footer class="flex items-center gap-1 border-t border-border px-3 py-3 sm:gap-2 sm:px-5 sm:py-4">
+      <footer class={sheetFooterClass}>
         {#if !isNew}
           <button
             type="button"
-            class="{button} text-danger hover:bg-danger/10"
+            class="{dangerGhostButtonClass} {iconOnPhoneClass}"
             onclick={() => (confirmingDelete = true)}
           >
             <Trash2 class="size-4" aria-hidden="true" />
             <span class="max-sm:sr-only">{m.bean_delete()}</span>
           </button>
-          <button type="button" class="{button} hover:bg-border/40" onclick={toggleArchived}>
+          <button type="button" class="{ghostButtonClass} {iconOnPhoneClass}" onclick={toggleArchived}>
             {#if form.finished}
               <ArchiveRestore class="size-4" aria-hidden="true" />
               <span class="max-sm:sr-only">{m.bean_unarchive()}</span>
@@ -117,8 +125,8 @@
           </button>
         {/if}
         <span class="flex-1"></span>
-        <Dialog.Close class="{button} hover:bg-border/40">{m.bean_cancel()}</Dialog.Close>
-        <button type="submit" form="bean-form" class="{button} bg-accent text-accent-fg hover:bg-accent/90">
+        <Dialog.Close class={ghostButtonClass}>{m.bean_cancel()}</Dialog.Close>
+        <button type="submit" form="bean-form" class={primaryButtonClass}>
           {m.bean_save()}
         </button>
       </footer>

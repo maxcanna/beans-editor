@@ -3,7 +3,7 @@
   import { m } from '$paraglide/messages';
   import type { BackupRecord } from '../../formats/backup/schema';
   import { filterGear, gearForm, type GearKey } from '../../editor/gear';
-  import { searchClass } from './styles';
+  import { emptyClass, recordCardClass, searchClass } from './styles';
   import ShowToggles from './ShowToggles.svelte';
   import StateBadges from './StateBadges.svelte';
   import type { GearFilter } from '../../editor/filters.svelte';
@@ -41,7 +41,7 @@
   </div>
 
   {#if shown.length === 0}
-    <p class="rounded-2xl border border-dashed border-border p-8 text-center text-muted">
+    <p class={emptyClass}>
       {items.length === 0 ? text.empty : m.gear_no_match()}
     </p>
   {:else}
@@ -49,11 +49,7 @@
       {#each shown as item (item.config.uuid)}
         {@const form = gearForm(item)}
         <li>
-          <button
-            type="button"
-            class="flex h-full w-full flex-col gap-1 rounded-2xl border border-border bg-surface p-4 text-left shadow-sm hover:border-accent/60 focus-visible:outline-2 focus-visible:outline-accent"
-            onclick={() => onopen(item.config.uuid)}
-          >
+          <button type="button" class={recordCardClass} onclick={() => onopen(item.config.uuid)}>
             <span class="flex items-start gap-2">
               <span class="flex-1 font-semibold">{form.name}</span>
               <StateBadges archived={form.finished} frozen={false} />

@@ -34,7 +34,7 @@
   onscroll={(e) => (scrollTop = e.currentTarget.scrollTop)}
 >
   <table
-    class="w-full table-fixed text-left text-sm"
+    class="w-full table-fixed text-left text-sm tabular-nums"
     style:min-width="{minWidth}rem"
     aria-label={label}
     aria-rowcount={items.length + 1}
