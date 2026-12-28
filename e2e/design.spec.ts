@@ -13,9 +13,9 @@ async function openBackup(page: Page) {
 
 const height = async (control: Locator) => Math.round((await control.boundingBox())!.height);
 
-/** The contrast between two of an element's colours, as WCAG counts it. */
-const contrast = (control: Locator, line: 'border' | 'placeholder') =>
-  control.evaluate((element, kind) => {
+/** The contrast of a field's placeholder on its background, as WCAG counts it. */
+const placeholderContrast = (control: Locator) =>
+  control.evaluate((element) => {
     const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
     const luminance = (color: string) => {
       context.fillStyle = color;
@@ -28,11 +28,9 @@ const contrast = (control: Locator, line: 'border' | 'placeholder') =>
     };
     const style = getComputedStyle(element);
     const back = luminance(style.backgroundColor);
-    const front = luminance(
-      kind === 'border' ? style.borderTopColor : getComputedStyle(element, '::placeholder').color,
-    );
+    const front = luminance(getComputedStyle(element, '::placeholder').color);
     return (Math.max(back, front) + 0.05) / (Math.min(back, front) + 0.05);
-  }, line);
+  });
 
 test('gives buttons and fields one height, big enough for a finger on touch devices', async ({ page }) => {
   await openBackup(page);
@@ -60,15 +58,11 @@ test('gives buttons and fields one height, big enough for a finger on touch devi
 });
 
 for (const colorScheme of ['light', 'dark'] as const) {
-  test(`shows where to type in ${colorScheme} mode`, async ({ page }) => {
+  test(`keeps placeholder text readable in ${colorScheme} mode`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
     await openBackup(page);
     const search = page.getByPlaceholder('Search beans');
-    expect(await contrast(search, 'border')).toBeGreaterThanOrEqual(3);
-    expect(await contrast(search, 'placeholder')).toBeGreaterThanOrEqual(4.5);
-    await page.getByRole('button', { name: /Unused Lot/ }).click();
-    const name = page.getByTestId('bean-dialog').getByLabel('Name');
-    expect(await contrast(name, 'border')).toBeGreaterThanOrEqual(3);
+    expect(await placeholderContrast(search)).toBeGreaterThanOrEqual(4.5);
   });
 }
 

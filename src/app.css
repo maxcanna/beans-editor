@@ -21,8 +21,6 @@
   --color-surface: oklch(100% 0 0);
   --color-muted: oklch(50% 0.015 60);
   --color-border: oklch(90% 0.01 70);
-  /* The outline of a field: 3:1 on both backgrounds, so you can see where to type (WCAG 1.4.11). */
-  --color-field: oklch(63% 0.015 65);
   --color-accent: oklch(52% 0.11 50);
   --color-accent-fg: oklch(99% 0 0);
   --color-danger: oklch(55% 0.2 27);
@@ -35,7 +33,6 @@
     --color-surface: oklch(22% 0.01 60);
     --color-muted: oklch(70% 0.015 70);
     --color-border: oklch(32% 0.012 60);
-    --color-field: oklch(54% 0.015 65);
     --color-accent: oklch(72% 0.12 60);
     --color-accent-fg: oklch(18% 0.01 60);
     --color-danger: oklch(70% 0.17 27);

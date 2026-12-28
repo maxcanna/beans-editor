@@ -22,7 +22,7 @@
   aria-label={m.open_file()}
   class={[
     'flex flex-col items-center gap-4 rounded-2xl border-2 border-dashed px-6 py-14 text-center motion-safe:transition-colors',
-    dragging ? 'border-accent bg-accent/5' : 'border-field',
+    dragging ? 'border-accent bg-accent/5' : 'border-border',
   ]}
   ondragover={(e) => {
     e.preventDefault();

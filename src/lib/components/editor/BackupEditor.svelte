@@ -176,18 +176,17 @@
       onscroll={measureTabs}
       aria-label={m.tabs_label()}
       class={[
-        'flex gap-1 overflow-x-auto rounded-full border border-border bg-surface p-1 text-sm max-sm:gap-0',
+        'flex gap-1 overflow-x-auto rounded-full border border-border bg-surface p-1 text-sm',
         moreTabs && '[mask-image:linear-gradient(to_right,black_calc(100%-2.5rem),transparent)]',
       ]}
     >
       {#each TABS as t (t.key)}
         <Tabs.Trigger
           value={t.key}
-          class="group/tab inline-flex min-h-9 shrink-0 items-center justify-center gap-2 rounded-full px-4 font-medium text-muted hover:text-fg data-[state=active]:bg-accent data-[state=active]:text-accent-fg motion-safe:transition-colors max-sm:grow max-sm:gap-1.5 max-sm:px-2.5 touch:min-h-11"
+          class="group/tab inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-1.5 font-medium text-muted hover:text-fg data-[state=active]:bg-accent data-[state=active]:text-accent-fg motion-safe:transition-colors"
         >
           {t.label()}
-          <!-- On phones the count is plain text, which leaves room for all four sections. -->
-          <Badge class="max-sm:bg-transparent! max-sm:px-0">{records(data, t.key).length}</Badge>
+          <Badge>{records(data, t.key).length}</Badge>
         </Tabs.Trigger>
       {/each}
     </Tabs.List>

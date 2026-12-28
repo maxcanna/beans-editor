@@ -1,6 +1,6 @@
 /**
  * Class lists shared by every screen, so the same kind of control looks alike wherever it is. The rules behind them
- * are in docs/ui.md: what you press is a pill, what you fill in has 8 px corners, and both are 40 px tall, or 44 px
+ * are in docs/ui.md: what you press is a pill, what you fill in has 8 px corners (search is a pill), and both are 40 px tall, or 44 px
  * on touch devices. The focus ring comes from app.css.
  */
 
@@ -9,11 +9,11 @@
  * stays zoomed in.
  */
 const field =
-  'w-full rounded-lg border border-field bg-surface px-3 text-sm font-normal placeholder:text-muted aria-[invalid=true]:border-danger touch:text-base';
-export const inputClass = `${field} h-10 touch:h-11`;
-export const textareaClass = `${field} min-h-20 py-2`;
+  'w-full border border-border text-sm placeholder:text-muted aria-[invalid=true]:border-danger touch:text-base';
+export const inputClass = `${field} h-10 rounded-lg bg-bg px-3 touch:h-11`;
+export const textareaClass = `${field} min-h-20 rounded-lg bg-bg px-3 py-2`;
 /** Leaves room for the magnifier in front. */
-export const searchClass = `${inputClass} pl-9`;
+export const searchClass = `${field} h-10 rounded-full bg-surface pr-4 pl-9 touch:h-11`;
 export const labelClass = 'flex flex-col gap-1.5 text-sm font-medium';
 /** An error or a remark under a field. */
 export const hintClass = 'text-xs font-normal';
@@ -36,9 +36,9 @@ export const iconButtonClass =
 /** A row of on/off buttons in one outline, as tall as the buttons and fields beside it. */
 export const segmentsClass =
   'inline-flex h-10 items-stretch rounded-full border border-border bg-surface p-0.5 touch:h-11';
-/** One of them. Pressed is a tint and a ring, so it doesn't rest on a faint change of grey. */
+/** One of them. */
 export const segmentClass =
-  'inline-flex items-center justify-center gap-1.5 rounded-full text-sm font-medium text-muted inset-ring-accent motion-safe:transition-colors hover:bg-border/40 hover:text-fg aria-pressed:bg-accent/10 aria-pressed:text-accent aria-pressed:inset-ring';
+  'inline-flex items-center justify-center gap-1.5 rounded-full text-sm font-medium text-muted motion-safe:transition-colors hover:bg-border/40 hover:text-fg aria-pressed:bg-border/60 aria-pressed:text-fg';
 
 /** A record in a list: press it to open it. */
 export const recordCardClass =
