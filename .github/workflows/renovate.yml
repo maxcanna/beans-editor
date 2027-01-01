@@ -26,7 +26,7 @@ jobs:
         if: inputs.dryRun
         run: echo "RENOVATE_DRY_RUN=full" >> "$GITHUB_ENV"
       - name: Renovate
-        uses: renovatebot/github-action@v48.0.2
+        uses: renovatebot/github-action@v48.0.4
         env:
           RENOVATE_REPOSITORIES: ${{ github.repository }}
           LOG_LEVEL: debug
