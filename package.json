@@ -1,7 +1,7 @@
 {
   "name": "beans-editor",
   "private": true,
-  "version": "0.13.2",
+  "version": "0.13.3",
   "type": "module",
   "scripts": {
     "i18n": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide",
@@ -20,49 +20,49 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
-    "@fontsource-variable/inter": "^5.3.1",
-    "@inlang/plugin-message-format": "^4.6.3",
-    "@playwright/test": "^1.65.2",
-    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@fontsource-variable/inter": "^6.0.3",
+    "@inlang/plugin-message-format": "^4.6.4",
+    "@playwright/test": "^1.66.1",
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@tailwindcss/vite": "^4.3.5",
     "@tsconfig/svelte": "^5.0.9",
-    "@types/node": "^26.6.11",
-    "@typescript/native": "npm:typescript@~7.1.1-rc",
-    "eslint": "^10.16.0",
-    "eslint-plugin-svelte": "^3.24.1",
-    "globals": "^17.15.0",
-    "prettier": "^3.10.2",
+    "@types/node": "^26.6.12",
+    "@typescript/native": "npm:typescript@~7.1.2",
+    "eslint": "^10.17.0",
+    "eslint-plugin-svelte": "^3.26.0",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
     "prettier-plugin-svelte": "^4.2.0",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "protobufjs": "^8.8.1",
-    "svelte": "^5.60.2",
-    "svelte-check": "^4.7.9",
+    "svelte": "^5.64.0",
+    "svelte-check": "^4.8.2",
     "tailwindcss": "^4.3.5",
-    "typescript": "~7.1.1-rc",
-    "typescript-eslint": "^8.74.0",
-    "typescript6": "npm:typescript@~6.0.2",
-    "vite": "^8.4.1",
+    "typescript": "~7.1.2",
+    "typescript-eslint": "^8.79.0",
+    "typescript6": "npm:typescript@~7.1.2",
+    "vite": "^8.4.6",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2",
     "workbox-core": "^7.4.1",
     "workbox-precaching": "^7.4.1",
     "workbox-routing": "^7.4.1",
-    "wrangler": "^4.171.1"
+    "wrangler": "^4.177.0"
   },
   "dependencies": {
-    "@inlang/paraglide-js": "^3.5.0",
+    "@inlang/paraglide-js": "^3.5.2",
     "@internationalized/date": "^3.12.4",
-    "@lucide/svelte": "^1.88.0",
-    "bits-ui": "^2.24.0",
+    "@lucide/svelte": "^1.98.0",
+    "bits-ui": "^2.24.5",
     "fflate": "^0.8.4",
     "idb-keyval": "^6.3.0",
     "valibot": "^1.6.0"
   },
   "resolutions": {
-    "workbox-build/glob": "^14.0.9"
+    "workbox-build/glob": "^15.0.21"
   },
   "engines": {
-    "node": ">=26.14.0"
+    "node": ">=26.15.1"
   },
   "packageManager": "yarn@4.19.0+sha512.2cb9e5a36f7f11f2bc6ff444830d87368d419e0d83b6a0fb6077d3e6fed0f476c9514dff4ba4d84b049bd34ef32954e550f264ad2fbbfebcba6c89e869530bba"
 }
